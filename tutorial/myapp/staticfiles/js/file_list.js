@@ -167,7 +167,7 @@ async function renameFile(oldName, newName) {
         if (resp.status === 409) {
             showAlertDialog(`Eine Datei "${newName}" gibt es schon.`, "fas fa-exclamation-triangle", "var(--accent-danger)");
         } else if (resp.status === 400) {
-            showAlertDialog("Ungültiger Name.", "fas fa-exclamation-triangle", "var(--accent-danger)");
+            await showAlertDialog("Ungültiger Name.", "fas fa-exclamation-triangle", "var(--accent-danger)");
         } else {
             showAlertDialog("Fehler beim Umbenennen der SQL Datei.", "fas fa-exclamation-triangle", "var(--accent-danger)");
         }
@@ -331,7 +331,7 @@ async function fileList_folderRequest(method, body, name) {
     } catch (err) {
         console.error('Folder error', err);
     }
-    showAlertDialog(message, "fas fa-exclamation-triangle", "var(--accent-danger)");
+    await showAlertDialog(message, "fas fa-exclamation-triangle", "var(--accent-danger)");
     return false;
 }
 
@@ -659,7 +659,7 @@ async function addSQLFileDialog(sql = '', folder = '') {
         } else if (resp.status === 409) {
             showAlertDialog(`Eine Datei "${filename}" gibt es schon.`, "fas fa-exclamation-triangle");
         } else if (resp.status === 400) {
-            showAlertDialog("Ungültiger Name.", "fas fa-exclamation-triangle");
+            await showAlertDialog("Ungültiger Name.", "fas fa-exclamation-triangle");
         } else {
             console.error("Fehler beim Erstellen der SQL Datei.", resp.status, resp.statusText);
             showAlertDialog("Fehler beim Erstellen der SQL Datei.", "fas fa-exclamation-triangle");
