@@ -107,6 +107,12 @@ SQLution - Klassendiagramm
       </div>
     </div>
 
+    <!-- The bundle's chunks import "../apollon-sqlution.js" without ?v=. Map that URL to the
+         versioned one, otherwise the PNG/PDF export runs the bundle a second time and
+         replaces the editor with an empty one. -->
+    <script type="importmap">
+      {"imports": {"{% static 'apollon/apollon-sqlution.js' %}": "{% static 'apollon/apollon-sqlution.js' %}?v={{ static_version }}"}}
+    </script>
     <script type="module" src="{% static 'apollon/apollon-sqlution.js' %}?v={{ static_version }}"></script>
     <script>
       window.apollonPageConfig = {
