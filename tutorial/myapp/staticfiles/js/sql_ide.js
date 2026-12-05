@@ -160,6 +160,10 @@ async function resolveSubqueries(sql) {
 // Returns {values} ({} values = no placeholders), or null if aborted (error shown or 'Abbrechen')
 async function askPlaceholderValues(sql) {
     const resp = await postJson('/api/sql/placeholders', { sql: sql });
+    if (resp.redirected || !(resp.headers.get('content-type') || '').includes('application/json')) {
+        showSqlStatus('error', 'Sitzung abgelaufen. Bitte neu anmelden.');
+        return null;
+    }
     const data = await resp.json();
     if (!resp.ok) {
         showSqlStatus('error', `Fehler: ${escapeHtml(data.error)}`);
@@ -167,7 +171,9 @@ async function askPlaceholderValues(sql) {
     }
     if (data.inputs.length + data.dropdowns.length === 0) return { values: undefined };
     const values = await showPlaceholderDialog(data.inputs, data.dropdowns);
-    return values === null ? null : { values: values };
+    if (values === null) return null;
+    // empty fields keep their placeholder as written (e.g. braces in JSON text)
+    return { values: Object.fromEntries(Object.entries(values).filter(([, value]) => value !== '')) };
 }
 
 // Run SQL from editor and render results into #sql-results
@@ -181,6 +187,10 @@ async function runSqlFromEditor() {
     const resultsContainer = document.getElementById('sql-results');
     if (!resultsContainer) return;
 
+    // before the placeholders: the SQL of dropdowns [...] runs when they are loaded
+    const proceed = await warnIfDDL(sql);
+    if (!proceed) return;
+
     let placeholders;
     try {
         placeholders = await askPlaceholderValues(sql);
@@ -190,9 +200,6 @@ async function runSqlFromEditor() {
         return;
     }
     if (placeholders === null) return;
-
-    const proceed = await warnIfDDL(sql);
-    if (!proceed) return;
 
     // Hide success container at the start
     if (successContainer) {
@@ -229,7 +236,7 @@ function checkDDL(query) {
     if (typeof query !== 'string') {
         return false;
     }
-    const ddlPattern = /(^|;)\s*(CREATE|ALTER|DROP|TRUNCATE|RENAME)\b/i;
+    const ddlPattern = /(^|;|\[)\s*(CREATE|ALTER|DROP|TRUNCATE|RENAME)\b/i;
     return ddlPattern.test(query);
 }
 

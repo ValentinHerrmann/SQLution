@@ -31,7 +31,8 @@ function createModal(config) {
     const modalContent = modal.querySelector('.modal-content');
     let resolved = false;
     
-    const safetyTimeout = setTimeout(() => {
+    // the placeholder dialog (getValue) has no time limit: filling in several fields can take a while
+    const safetyTimeout = config.getValue ? null : setTimeout(() => {
       if (!resolved) closeModal(config.field ? null : false);
     }, 60000);
     
