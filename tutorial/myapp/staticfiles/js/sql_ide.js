@@ -124,14 +124,7 @@ async function runSqlFromEditor() {
             sql = await resp.text();    
         } else {
             console.error(`Error resolving subqueries: `, resp.status);
-            const resultsBox = document.getElementById('sql-results');
-            if (resultsBox) {
-                resultsBox.innerHTML = '';
-                const message = document.createElement('div');
-                message.style.cssText = 'padding:8px;color:var(--accent-danger);';
-                message.textContent = await resp.text();
-                resultsBox.appendChild(message);
-            }
+            document.getElementById('sql-results').innerHTML = `<div style="padding:8px;color:var(--text-danger);">${escapeHtml(await resp.text())}</div>`;
             return;
         }
     } catch (e) {

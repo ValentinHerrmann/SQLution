@@ -433,5 +433,4 @@ document.addEventListener("click", function (event) {
 globalThis.addEventListener("beforeunload", function (event) {
   if (!apollonDirty) return
   event.preventDefault()
-  event.returnValue = ""
 })

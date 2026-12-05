@@ -20,7 +20,7 @@ import myapp.views.files  # noqa: F401
 import myapp.views.user_functions  # noqa: F401
 from myapp.models import get_profile
 from myapp.utils import account_management as am
-from myapp.utils.api_utils import resolve_subqueries, strip_sql_comments
+from myapp.utils.api_utils import MSG_INCLUDE_NOT_FOUND, MSG_INCLUDE_TOO_DEEP, resolve_subqueries, strip_sql_comments
 from myapp.utils import db_users as du
 from myapp.utils import query_access as qa
 from myapp.utils.directories import get_user_home_directory
@@ -555,10 +555,24 @@ def test_sql_ide_contains_template_schema(student):
     with sqlite3.connect(os.path.join(directory, 'datenbank.db')) as con:
         con.execute('CREATE TABLE Lehrer(id INTEGER PRIMARY KEY, name TEXT)')
     content = client_for(student).get('/sql_ide/').content.decode()
-    assert '<script id="vorlagen-schema" type="application/json">' in content
-    assert '"name": "Lehrer"' in content
+    assert 'vorlagen-schema' not in content
     assert 'sql_templates.js?v=' in content
-    assert 'vorlagen-table' in content
+    assert '<option value="Lehrer">Lehrer</option>' in content
+    assert 'data-vorlagen-table="Lehrer"' in content
+    assert 'data-sql="SELECT id, name\nFROM Lehrer;"' in content
+    assert 'title="DELETE FROM Lehrer' in content
+    assert '>Einfach</button>' in content
+
+
+def test_sql_ide_shows_only_first_table_buttons(student):
+    directory = project_dir(student)
+    os.makedirs(directory, exist_ok=True)
+    with sqlite3.connect(os.path.join(directory, 'datenbank.db')) as con:
+        con.execute('CREATE TABLE Lehrer(id INTEGER PRIMARY KEY, name TEXT)')
+        con.execute('CREATE TABLE Schule(id INTEGER PRIMARY KEY, name TEXT)')
+    content = client_for(student).get('/sql_ide/').content.decode()
+    assert content.count('data-vorlagen-table="') == 2
+    assert content.count(' hidden>') == 1
 
 
 def test_sql_ide_without_tables_shows_hint(student):
@@ -598,11 +612,19 @@ def test_missing_included_query_is_shown_as_error_page(student):
 
     response = c.get('/user_functions/execute/?file=Kaputt')
     assert response.status_code == 200
-    assert "Eingebundene SQL-Datei &#x27;Gibtsnicht.sql&#x27; nicht gefunden." in response.content.decode()
+    assert "Eine eingebundene SQL-Datei wurde nicht gefunden." in response.content.decode()
 
     response = c.post('/api/sql/resolve_subqueries', data=json.dumps({'sql': '<<Gibtsnicht>>'}), content_type='application/json')
     assert response.status_code == 400
-    assert 'Gibtsnicht.sql' in response.content.decode()
+    assert response.content.decode() == MSG_INCLUDE_NOT_FOUND
+
+
+def test_too_deep_included_query_returns_fixed_message(student):
+    write_query(project_dir(student), 'Schleife', 'SELECT * FROM (<<Schleife>>)')
+    c = client_for(student)
+    response = c.post('/api/sql/resolve_subqueries', data=json.dumps({'sql': '<<Schleife>>'}), content_type='application/json')
+    assert response.status_code == 400
+    assert response.content.decode() == MSG_INCLUDE_TOO_DEEP
 
 
 def test_query_link_is_url_encoded(student):

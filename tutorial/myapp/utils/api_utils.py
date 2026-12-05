@@ -406,16 +406,26 @@ def prepare_included_sql(sql: str) -> str:
     return sql.strip(' \t;')
 
 
+MSG_INCLUDE_NOT_FOUND = "Eine eingebundene SQL-Datei wurde nicht gefunden."
+MSG_INCLUDE_TOO_DEEP = "Die Subquery-Verschachtelung ist zu tief (Endlosschleife?)."
+
+
 def resolve_subqueries(sql:str, username:str, max_depth:int = 20) -> str:
-    for i in range(max_depth):
-        extFiles = re.findall(r'<<(.+?)>>', sql)
-        if not extFiles or len(extFiles) == 0:
+    for _ in range(max_depth):
+        # names can contain parentheses, but not < or > (keeps the pattern linear)
+        ext_files = re.findall(r'<<([^<>]+)>>', sql)
+        if not ext_files:
             return sql
-        for ext in extFiles:
-            extPath = fullpath(get_user_directory(username), ext.replace('.sql','')+'.sql')
-            if os.path.exists(extPath):
-                with open(extPath, "r") as f:
+        for ext in ext_files:
+            ext_path = fullpath(get_user_directory(username), ext.replace('.sql','')+'.sql')
+            if os.path.exists(ext_path):
+                with open(ext_path, "r") as f:
                     sql = sql.replace(f'<<{ext}>>', prepare_included_sql(f.read()))
             else:
                 raise FileNotFoundError(f"Eingebundene SQL-Datei '{ext}.sql' nicht gefunden.")
     raise RecursionError("Maximale Subquery-Verschachtelungstiefe erreicht: " + str(max_depth))
+
+
+def subquery_error_message(err: Exception) -> str:
+    """Fixed message for the user (no exception text) for errors of resolve_subqueries."""
+    return MSG_INCLUDE_NOT_FOUND if isinstance(err, FileNotFoundError) else MSG_INCLUDE_TOO_DEEP
