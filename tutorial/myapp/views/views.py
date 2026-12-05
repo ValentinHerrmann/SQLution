@@ -13,6 +13,7 @@ from myapp.utils.sqlite_connector import *
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.shortcuts import redirect
 from django.conf import settings
+from django.utils.html import escape
 from PIL import Image
 import os
 import re
@@ -77,7 +78,7 @@ def overview(request):
             with open(f"{dir}/{file}", "r") as f:
                 sql.append({
                     'name': file.removesuffix('.sql'),
-                    'sql': f.read().replace(';',';<br>\n'),
+                    'sql': ';<br>\n'.join(escape(part) for part in f.read().split(';')),
                 })
 
 

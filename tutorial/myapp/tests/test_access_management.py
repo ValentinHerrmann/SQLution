@@ -876,3 +876,21 @@ def test_db_user_sees_released_folder_query(student):
     assert '?file=Ordner/X"' in content
     assert 'Ordner/Y' not in content
     assert c.get('/user_functions/execute/?file=Ordner/X').status_code == 200
+
+
+# --------------------------------------------------------------------------------------
+# Overview: saved queries are escaped
+# --------------------------------------------------------------------------------------
+
+def test_overview_escapes_saved_queries(student):
+    directory = project_dir(student)
+    write_query(directory, 'Boese', '<script>alert(1)</script>;')
+    write_query(directory, 'Quote', "SELECT * FROM t WHERE name = 'x';")
+    qa.save_access(directory, {})
+    response = client_for(student).get('/overview/')
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert '<script>alert(1)</script>' not in content
+    assert '&lt;script&gt;alert(1)&lt;/script&gt;;<br>' in content
+    assert "name = &#x27;x&#x27;;<br>" in content
+    assert '&#x27;<br>' not in content

@@ -3,6 +3,8 @@ from django.utils.safestring import mark_safe
 import os
 import re
 
+from myapp.utils.linkify import linkify_html
+
 register = template.Library()
 
 @register.filter(needs_autoescape=True)
@@ -23,6 +25,11 @@ def dict_get(d, key):
         return d.get(key, '')
     except Exception:
         return ''
+@register.filter(name='linkify')
+def linkify(value):
+    return linkify_html(value)
+
+
 def version_helper():
     url = "https://github.com/ValentinHerrmann/SQLution/releases/"
     
