@@ -19,7 +19,25 @@ SQLution - Nutzer & Freigaben
 </style>
 
 <div class="container-fluid mt-2">
-  <h2>Nutzer & Freigaben</h2>
+  <div class="position-relative pl-5">
+    <button id="db-users-help-btn" class="help-button" data-help-overlay="#db-users-help-overlay" aria-label="Kurzanleitung" title="Kurzanleitung">
+      <i class="fas fa-question"></i>
+    </button>
+
+    <div id="db-users-help-overlay" class="help-overlay" hidden>
+      <button id="db-users-help-close" class="help-overlay-close" aria-label="Overlay schließen">×</button>
+      <h5><i class="fas fa-lightbulb"></i><span>Nutzer & Freigaben</span></h5>
+      <ul>
+        <li>Nutzer anlegen: Gib einen Namen pro Zeile ein. Der Anmeldename ist <code>{{ login_prefix }}</code> + Name. Leerzeichen und Sonderzeichen (auch <code>_</code>) werden zu <code>-</code>.</li>
+        <li>Ohne gemeinsames Passwort bekommt jeder Nutzer ein eigenes. Die Passwörter werden nur einmal angezeigt, lade sie herunter oder drucke sie aus.</li>
+        <li>Wähle Nutzer in der Liste aus, um sie zu sperren, zu entsperren, ihre Passwörter zurückzusetzen oder sie zu löschen. Beim Zurücksetzen werden sie abgemeldet.</li>
+        <li>Freigaben: Setze einen Haken, damit ein Nutzer eine SQL-Abfrage unter „Nutzerfunktionen“ sieht und ausführen darf. „Alle“ gilt auch für Nutzer, die du später anlegst. Speichere mit „Freigaben speichern“.</li>
+        <li>Am Ende der Seite kannst du dein eigenes Passwort ändern.</li>
+      </ul>
+    </div>
+
+    <h2>Nutzer & Freigaben</h2>
+  </div>
   <p class="um-hint">Lege Nutzer für dein Projekt an und bestimme, welche gespeicherten SQL-Abfragen sie unter „Nutzerfunktionen“ sehen. Nutzer können nichts am Projekt ändern.</p>
 
   {% for message in messages %}

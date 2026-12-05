@@ -18,8 +18,29 @@ SQLution - Accountverwaltung
 </style>
 
 <div class="container-fluid mt-2">
-  <div class="d-flex justify-content-between align-items-center mb-2">
-    <h2>Accountverwaltung</h2>
+  <div class="d-flex justify-content-between align-items-center mb-2 position-relative">
+    <button id="user-management-help-btn" class="help-button" data-help-overlay="#user-management-help-overlay" aria-label="Kurzanleitung" title="Kurzanleitung">
+      <i class="fas fa-question"></i>
+    </button>
+
+    <div id="user-management-help-overlay" class="help-overlay" hidden>
+      <button id="user-management-help-close" class="help-overlay-close" aria-label="Overlay schließen">×</button>
+      <h5><i class="fas fa-lightbulb"></i><span>Accountverwaltung</span></h5>
+      <ul>
+        <li>Accounts anlegen: Gib einen Kurs-Präfix an und die Namen als Liste (einer pro Zeile) oder als Serie (z.B. gruppe 1 bis 20). Daraus entstehen Accounts der Form <code>präfix-name_admin</code>.</li>
+        <li>Ohne gemeinsames Passwort bekommt jeder Account ein eigenes. Die Passwörter werden nur einmal angezeigt, lade sie herunter oder drucke sie aus.</li>
+        <li>Optional kannst du festlegen, wann Accounts gesperrt und automatisch gelöscht werden. Das geht auch später über „Termine…“.</li>
+        <li>Wähle Accounts in der Tabelle aus, um sie zu sperren, zu entsperren, Passwörter zurückzusetzen, die Daten herunterzuladen oder sie zu löschen. Beim Löschen gehen alle Daten der Accounts verloren.</li>
+        {% if not is_global %}
+        <li>„Review“ öffnet eine Kopie des Projekts eines deiner Accounts (bei Nutzern die Sicht auf deren freigegebene Abfragen). Das Original bleibt unverändert.</li>
+        {% else %}
+        <li>Mit dem Lehrer-Symbol machst du einen Account zum {{ group_admin_name }} oder entziehst ihm die Rolle. Accounts, die du anlegst, gehören keinem {{ group_admin_name }}.</li>
+        {% endif %}
+        <li>Unten kannst du dein eigenes Passwort ändern.</li>
+      </ul>
+    </div>
+
+    <h2 class="pl-5">Accountverwaltung</h2>
     {% if is_global %}
       <a href="{% url 'admin_overview' %}" class="btn btn-outline-secondary btn-sm">Server Management</a>
     {% endif %}
