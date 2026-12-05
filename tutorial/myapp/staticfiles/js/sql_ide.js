@@ -1,7 +1,5 @@
 // SQL IDE client-side logic: Ace initialization and SQL execution
 // File list functionality is in file_list.js
-let prevEditorHeight = null;
-
 function initAce() {
     try {
         ace.require("ace/ext/language_tools");
@@ -15,6 +13,19 @@ function initAce() {
             enableLiveAutocompletion: false,
         });
         globalThis.sqlAceEditor.setValue("");
+
+        editor.commands.addCommand({
+            name: 'runSql',
+            bindKey: { win: 'Ctrl-Enter', mac: 'Command-Enter' },
+            exec: runSqlFromEditor,
+        });
+        editor.commands.addCommand({
+            name: 'saveSql',
+            bindKey: { win: 'Ctrl-S', mac: 'Command-S' },
+            exec: () => onSaveClick(),
+        });
+        // the editor height changes with splitters, tabs and the toolbar
+        new ResizeObserver(() => editor.resize()).observe(document.getElementById('editor'));
 
         // Update editor colors when theme changes
         updateEditorColors();
@@ -60,6 +71,20 @@ async function parseErrorResponse(resp) {
         console.error('Error reading error body', e);
     }
     return errorMsg;
+}
+
+/**
+ * Shows a message next to the toolbar buttons
+ * @param {string} kind - 'success' or 'error'
+ * @param {string} html - Message (already escaped)
+ */
+function showSqlStatus(kind, html) {
+    if (kind === 'error') document.getElementById('sql-results')?.replaceChildren();
+    const container = document.getElementById('sql-success');
+    if (!container) return;
+    container.style.display = 'block';
+    container.innerHTML = `<div class="sql-status-${kind}">${html}</div>`;
+    container.title = container.textContent;
 }
 
 function renderResultsTable(columns, rows, resultsContainer) {
@@ -108,7 +133,7 @@ function renderResultsTable(columns, rows, resultsContainer) {
 async function runSqlFromEditor() {
     const editor = globalThis.sqlAceEditor;
     if (!editor) return;
-    var sql = editor.getValue();
+    let sql = editor.getValue();
     try {
         const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
         const headers = { 'Content-Type': 'application/json' };
@@ -144,6 +169,7 @@ async function runSqlFromEditor() {
     if (successContainer) {
         successContainer.style.display = 'none';
         successContainer.innerHTML = '';
+        successContainer.title = '';
     }
 
     resultsContainer.innerHTML = '<div style="padding:8px;color:var(--text-secondary);">Ausführen…</div>';
@@ -158,60 +184,22 @@ async function runSqlFromEditor() {
         });
         if (!resp.ok) {
             const errorMsg = await parseErrorResponse(resp);
-            successContainer.style.display = 'block';
-            successContainer.innerHTML = `<div style="padding:2px;color:var(--text-danger);"><p>Fehler beim Ausführen der Abfrage:</p> ${escapeHtml(errorMsg)}</div>`;
+            showSqlStatus('error', `Fehler beim Ausführen der Abfrage: ${escapeHtml(errorMsg)}`);
             console.error('Run SQL HTTP error', resp.status, errorMsg);
-            setEditorHalf();
             return;
         }
         const data = await resp.json();
         if (data.error) {
-            successContainer.style.display = 'block';
-            successContainer.innerHTML = `<div style="padding:2px;color:var(--text-danger);">Fehler: ${escapeHtml(data.error)}</div>`;
-            setEditorHalf();
+            showSqlStatus('error', `Fehler: ${escapeHtml(data.error)}`);
             return;
         }
         const columns = data.columns || [];
         const rows = data.result || [];
         renderResultsTable(columns, rows, resultsContainer);
-        setEditorHalf();
-        successContainer.style.display = 'block';
-        successContainer.innerHTML = `<div style="padding:2px;color:var(--text-success);"><i class="fas fa-check-circle" aria-hidden="true" style="margin-right:6px;"></i>Abfrage erfolgreich ausgeführt.</div>`;
+        showSqlStatus('success', '<i class="fas fa-check-circle" aria-hidden="true"></i> Abfrage erfolgreich ausgeführt.');
     } catch (err) {
         console.error('Run SQL error', err);
-        successContainer.style.display = 'block';
-        successContainer.innerHTML = `<div style="padding:2px;color:var(--text-danger);"><p>Fehler beim Ausführen der Abfrage:</p> ${err}</div>`;
-        setEditorHalf();
-    }
-}
-
-// Adjust editor height to half the viewport and trigger Ace resize
-function setEditorHalf() {
-    try {
-        const editorElem = document.getElementById('editor');
-        if (!editorElem) return;
-        if (prevEditorHeight === null) prevEditorHeight = editorElem.style.height || globalThis.getComputedStyle(editorElem).height || '';
-        editorElem.style.height = '85%';
-        const editor = globalThis.sqlAceEditor;
-        if (editor && typeof editor.resize === 'function') editor.resize();
-    } catch (e) {
-        console.error('setEditorHalf error', e);
-    }
-}
-
-// Restore editor height to previous value and trigger Ace resize
-function restoreEditorHeight() {
-    try {
-        const editorElem = document.getElementById('editor');
-        if (!editorElem) return;
-        if (prevEditorHeight !== null) {
-            editorElem.style.height = prevEditorHeight;
-            prevEditorHeight = null;
-        }
-        const editor = globalThis.sqlAceEditor;
-        if (editor && typeof editor.resize === 'function') editor.resize();
-    } catch (e) {
-        console.error('restoreEditorHeight error', e);
+        showSqlStatus('error', `Fehler beim Ausführen der Abfrage: ${escapeHtml(err)}`);
     }
 }
 
@@ -233,21 +221,149 @@ async function warnIfDDL(query) {
     return true;
 }
 
+// Settings of the IDE layout are kept in the browser (localStorage can throw, e.g. when storage is blocked)
+function loadSetting(key) {
+    try {
+        return localStorage.getItem('sqlIde.' + key);
+    } catch (err) {
+        console.warn('localStorage not available', err);
+        return null;
+    }
+}
+
+function saveSetting(key, value) {
+    try {
+        localStorage.setItem('sqlIde.' + key, value);
+    } catch (err) {
+        console.warn('localStorage not available', err);
+    }
+}
+
+/**
+ * Makes a separator draggable and usable with the arrow keys
+ * @param {HTMLElement} splitter - Element with role="separator"
+ * @param {Object} opts - min, max(), get(), set(px), save(px), fromPointer(event), keys [smaller, bigger]
+ * @returns {Function} Applies a size (clamped, not saved), e.g. a stored one
+ */
+function initSplitter(splitter, opts) {
+    const move = (value, persist) => {
+        const max = Math.max(opts.min, opts.max());
+        const size = Math.min(Math.max(value, opts.min), max);
+        opts.set(size);
+        splitter.setAttribute('aria-valuemin', opts.min);
+        splitter.setAttribute('aria-valuemax', Math.round(max));
+        splitter.setAttribute('aria-valuenow', Math.round(size));
+        if (persist) opts.save(size);
+        globalThis.sqlAceEditor?.resize();
+    };
+    const stopDrag = () => splitter.classList.remove('dragging');
+
+    splitter.addEventListener('pointerdown', (e) => {
+        splitter.setPointerCapture(e.pointerId);
+        splitter.classList.add('dragging');
+    });
+    splitter.addEventListener('pointermove', (e) => {
+        if (splitter.hasPointerCapture(e.pointerId)) move(opts.fromPointer(e), true);
+    });
+    splitter.addEventListener('pointerup', stopDrag);
+    splitter.addEventListener('pointercancel', stopDrag);
+    splitter.addEventListener('keydown', (e) => {
+        const direction = opts.keys.indexOf(e.key);
+        if (direction === -1) return;
+        e.preventDefault();
+        move(opts.get() + (direction === 0 ? -20 : 20), true);
+    });
+    return (value) => move(value, false);
+}
+
+function initSidebarSplitter() {
+    const ide = document.getElementById('sql-ide');
+    const sidebar = document.getElementById('file-explorer');
+    const splitter = document.getElementById('sidebar-splitter');
+    if (!ide || !sidebar || !splitter) return;
+    const apply = initSplitter(splitter, {
+        min: 150,
+        max: () => ide.clientWidth / 2,
+        get: () => sidebar.offsetWidth,
+        set: (px) => ide.style.setProperty('--sidebar-width', px + 'px'),
+        save: (px) => saveSetting('sidebarWidth', Math.round(px)),
+        fromPointer: (e) => e.clientX - ide.getBoundingClientRect().left - splitter.offsetWidth / 2,
+        keys: ['ArrowLeft', 'ArrowRight'],
+    });
+    const saved = Number(loadSetting('sidebarWidth'));
+    if (saved) apply(saved);
+}
+
+function initEditorSplitter() {
+    const area = document.getElementById('editor-results');
+    const editorElem = document.getElementById('editor');
+    const splitter = document.getElementById('editor-splitter');
+    if (!area || !editorElem || !splitter) return;
+    const available = () => area.clientHeight - splitter.offsetHeight;
+    const apply = initSplitter(splitter, {
+        min: 80,
+        max: () => available() - 80,
+        get: () => editorElem.offsetHeight,
+        set: (px) => area.style.setProperty('--editor-ratio', px / available()),
+        save: (px) => saveSetting('editorRatio', px / available()),
+        fromPointer: (e) => e.clientY - area.getBoundingClientRect().top - splitter.offsetHeight / 2,
+        keys: ['ArrowUp', 'ArrowDown'],
+    });
+    const saved = Number(loadSetting('editorRatio'));
+    if (saved) apply(saved * available());
+}
+
+// Tabs above the editor open one pane (schema, templates, tutorial) below them; a second click closes it
+function initTabs() {
+    const tabs = document.querySelectorAll('.sql-tab');
+    const panes = document.getElementById('ide-panes');
+    if (!panes) return;
+    const show = (name) => {
+        for (const tab of tabs) {
+            const selected = tab.dataset.pane === name;
+            tab.setAttribute('aria-selected', String(selected));
+            document.getElementById('pane-' + tab.dataset.pane).hidden = !selected;
+        }
+        panes.hidden = !name;
+        saveSetting('tab', name);
+    };
+    for (const tab of tabs) {
+        tab.addEventListener('click', () => show(tab.getAttribute('aria-selected') === 'true' ? '' : tab.dataset.pane));
+    }
+    const saved = loadSetting('tab');
+    show([...tabs].some((tab) => tab.dataset.pane === saved) ? saved : '');
+}
+
+// Narrow screens: the file list is shown on demand
+function initFilesToggle() {
+    const ide = document.getElementById('sql-ide');
+    const btn = document.getElementById('toggle-files-btn');
+    if (!ide || !btn) return;
+    btn.addEventListener('click', () => {
+        const open = ide.classList.toggle('files-open');
+        btn.setAttribute('aria-expanded', String(open));
+    });
+}
+
+async function onSaveClick(e) {
+    e?.preventDefault();
+    e?.stopPropagation();
+    await saveCurrentFile();
+}
+
 // Wire up events once DOM is ready
 document.addEventListener('DOMContentLoaded', function () {
     initAce();
+    initSidebarSplitter();
+    initEditorSplitter();
+    initTabs();
+    initFilesToggle();
 
     const syncBtn = document.getElementById('sync-sql-btn');
     if (syncBtn) syncBtn.addEventListener('click', loadFileList);
 
     const saveBtn = document.getElementById('save-sql-btn');
-    if (saveBtn) {
-        saveBtn.addEventListener('click', async (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            await saveCurrentFile();
-        });
-    }
+    if (saveBtn) saveBtn.addEventListener('click', onSaveClick);
 
     const addBtn = document.getElementById('add-sql-btn');
     if (addBtn) addBtn.addEventListener('click', () => addSQLFileDialog());

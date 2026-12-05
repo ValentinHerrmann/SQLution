@@ -5,50 +5,54 @@ SQLution - SQL IDE
 {% block content %}
 {% load static %}
 
-
-
-</head>
-
-<div class="main-flex-container">
-    <div class="top-bar" style="display: flex; align-items: center; justify-content: space-between; gap: 1rem;">
-        {% include 'sql_tutorial.html' %}
-        <div class="flex-col margin-sm" style="align-items: flex-start; justify-content: flex-start; height: 100%;">
-            
+<div id="sql-ide" class="sql-ide">
+    <aside id="file-explorer" class="sql-sidebar" aria-label="SQL Dateien">
+        <div class="sql-sidebar-buttons">
+            <button type="button" id="sync-sql-btn" class="btn btn-primary btn-sm" title="Dateiliste neu laden" aria-label="Dateiliste neu laden"><i class="fas fa-sync" aria-hidden="true"></i></button>
+            <button type="button" id="add-sql-btn" class="btn btn-primary btn-sm" title="Neue SQL-Datei" aria-label="Neue SQL-Datei"><i class="fas fa-plus" aria-hidden="true"></i></button>
+            <button type="button" id="add-folder-btn" class="btn btn-primary btn-sm" title="Neuer Ordner" aria-label="Neuer Ordner"><i class="fas fa-folder-plus" aria-hidden="true"></i></button>
         </div>
-    </div>
-    <div class="sql-flex-grow">
-        <div id="editor-parent" class="card-container" style="display: flex; justify-content: space-between; align-items: top; gap: 10px; padding: 10px; margin-top: 15px; min-height:60%; height:90%;">
-            <div id="file-explorer" style="width:20%; min-width:150px; display:flex; flex-direction:column; margin-bottom: -5px">
-                <div style="display:flex; align-items:center; justify-content:space-between; width:100%; gap:5px;">
-                    <button id="save-sql-btn" class="btn btn-primary" style="font-size:1em; flex:1; min-width:0;"><i class="fas fa-save"></i></button>
-                    <button id="sync-sql-btn" class="btn btn-primary" style="font-size:1em; flex:1; min-width:0;"><i class="fas fa-sync"></i></button>
-                    <button id="add-sql-btn" class="btn btn-primary" style="font-size:1em; flex:1; min-width:0;"><i class="fas fa-plus"></i></button>
-                    <button id="add-folder-btn" class="btn btn-primary" style="font-size:1em; flex:1; min-width:0;" title="Neuer Ordner"><i class="fas fa-folder-plus"></i></button>
-                    <button id="run-sql-btn" class="btn btn-primary" style="font-size:1em; flex:1; min-width:0;"><i class="fas fa-play"></i></button>
-                </div>
-                <div style="display:flex; align-items:center; justify-content:space-between;">
-                    <h3 class="margin-sm" style="font-size:1rem;">SQL Dateien</h3>
-                </div>
-                <div style=" flex:1; min-height:0; overflow:hidden;">
-                    <ul id="file-list" style="list-style:none; padding:0px; margin:0px; height:100%; overflow-y:auto; border:1px solid var(--border-color); border-radius:6px;">
-                        <li style="padding:0px; color:var(--text-secondary);">Lade Dateien…</li>
-                    </ul>
-                </div>
-            </div>
-            <div style="display:flex; flex-direction:column; width:80%;">
-                <div id="editor" data-user="{{ user_name }}" class="card-container" style="flex: 1; height:100%;"></div>
-                <div id="sql-success" class="card-container" style="display:none; color: var(--text-primary); margin-top: 5px;"></div>
-            </div>
-            <script src="{% static 'ace-min-noconflict/ace.js' %}" type="text/javascript"></script>
-            <script src="{% static 'ace-min-noconflict/ext-language_tools.js' %}"></script>
-            <script src="{% static 'js/file_list.js' %}?v={{ static_version }}"></script>
-            <script src="{% static 'js/sql_ide.js' %}?v={{ static_version }}"></script>
-            <script src="{% static 'js/sql_templates.js' %}?v={{ static_version }}"></script>
+        <h3 class="sql-sidebar-title">SQL Dateien</h3>
+        <ul id="file-list" class="sql-file-list">
+            <li class="sql-file-list-info">Lade Dateien…</li>
+        </ul>
+    </aside>
+    <div id="sidebar-splitter" class="sql-splitter sql-splitter-vertical" role="separator" aria-orientation="vertical" aria-label="Breite der Dateiliste ändern" tabindex="0"></div>
+    <section id="ide-main" class="sql-main">
+        <div class="sql-tabs" role="tablist" aria-label="Hilfen">
+            <button type="button" id="tab-schema" class="sql-tab" role="tab" aria-selected="false" aria-controls="pane-schema" data-pane="schema">Tabellenschema</button>
+            <button type="button" id="tab-vorlagen" class="sql-tab" role="tab" aria-selected="false" aria-controls="pane-vorlagen" data-pane="vorlagen">Vorlagen</button>
+            <button type="button" id="tab-tutorial" class="sql-tab" role="tab" aria-selected="false" aria-controls="pane-tutorial" data-pane="tutorial">Tutorial</button>
         </div>
-        <!-- Container for AJAX-run results -->
-        <div id="sql-results" class="card-container" style="background-color: var(--bg-secondary); margin-top: 10px; border-radius: 6px; padding: 0px"></div>
-    </div>
+        <div id="ide-panes" class="sql-panes" hidden>
+            {% include 'sql_tutorial.html' %}
+        </div>
+        <div class="sql-toolbar">
+            <button type="button" id="toggle-files-btn" class="btn btn-outline-secondary btn-sm sql-toggle-files" aria-expanded="false" aria-controls="file-explorer"><i class="fas fa-folder" aria-hidden="true"></i> Dateien</button>
+            <span class="sql-toolbar-group">
+                <button type="button" id="run-sql-btn" class="btn btn-primary" title="Ausführen (Strg+Enter)"><i class="fas fa-play" aria-hidden="true"></i> Ausführen</button>
+                <span class="sql-hint">Strg+Enter</span>
+            </span>
+            <span class="sql-toolbar-group">
+                <button type="button" id="save-sql-btn" class="btn btn-outline-secondary btn-sm" title="Speichern (Strg+S)"><i class="fas fa-save" aria-hidden="true"></i> Speichern</button>
+                <span class="sql-hint">Strg+S</span>
+            </span>
+            <span id="current-file-name" class="sql-file-name"></span>
+            <div id="sql-success" class="sql-status" role="status" style="display:none;"></div>
+        </div>
+        <div id="editor-results" class="sql-editor-results">
+            <div id="editor" data-user="{{ user_name }}" class="sql-editor"></div>
+            <div id="editor-splitter" class="sql-splitter sql-splitter-horizontal" role="separator" aria-orientation="horizontal" aria-label="Höhe von Editor und Ergebnis ändern" tabindex="0"></div>
+            <!-- Container for AJAX-run results -->
+            <div id="sql-results" class="sql-results"></div>
+        </div>
+    </section>
 </div>
+<script src="{% static 'ace-min-noconflict/ace.js' %}" type="text/javascript"></script>
+<script src="{% static 'ace-min-noconflict/ext-language_tools.js' %}"></script>
+<script src="{% static 'js/file_list.js' %}?v={{ static_version }}"></script>
+<script src="{% static 'js/sql_ide.js' %}?v={{ static_version }}"></script>
+<script src="{% static 'js/sql_templates.js' %}?v={{ static_version }}"></script>
 
 {% endblock %}
 

@@ -85,32 +85,327 @@ footer {
    SQL_IDE.HTML STYLES
    ================================================================= */
 
-html, body, .main-flex-container {
+html, body {
   height: 100%;
   min-height: 88vh;
   margin: 0;
   padding: 0;
 }
 
-.main-flex-container {
+/* IDE fills the area below the navbar: sidebar | splitter | main column */
+.sql-ide {
+  --sidebar-width: 220px;
+  --editor-ratio: 0.4;
+  display: flex;
+  height: 100%;
+  padding: 10px 0;
+  min-height: 0;
+}
+
+.sql-sidebar {
+  flex: none;
+  width: var(--sidebar-width);
+  max-width: 50%;
   display: flex;
   flex-direction: column;
-  height: 88vh;
-  min-height: 88vh;
+  min-height: 0;
 }
 
-.top-bar {
-  flex: 0 0 auto;
-  margin-bottom: 0.5rem;
+.sql-sidebar-buttons {
+  display: flex;
+  gap: 5px;
 }
 
-.sql-flex-grow {
-  flex: 1 1 0;
+.sql-sidebar-buttons .btn {
+  flex: 1;
+  min-width: 0;
+}
+
+.sql-sidebar-title {
+  font-size: 1rem;
+  margin: 8px 0 4px;
+}
+
+.sql-file-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+}
+
+.sql-file-list-info {
+  padding: 4px 8px;
+  color: var(--text-secondary);
+}
+
+.sql-file-list-error {
+  padding: 0.8rem;
+  color: var(--text-danger);
+}
+
+.file-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 3px 2px 3px 8px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.file-item-nested {
+  padding-left: 28px;
+}
+
+.file-item-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file-item-buttons {
+  flex: none;
+  display: flex;
+  gap: 1px;
+  align-items: center;
+}
+
+/* Splitters (vertical between sidebar and main column, horizontal between editor and results) */
+.sql-splitter {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+
+.sql-splitter::before {
+  content: "";
+  border-radius: 2px;
+  background: var(--border-hover);
+}
+
+.sql-splitter:hover::before,
+.sql-splitter:focus::before,
+.sql-splitter.dragging::before {
+  background: var(--accent-primary);
+}
+
+.sql-splitter:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: -2px;
+}
+
+.sql-splitter-vertical {
+  width: 12px;
+  cursor: col-resize;
+}
+
+.sql-splitter-vertical::before {
+  width: 4px;
+  height: 48px;
+}
+
+.sql-splitter-horizontal {
+  height: 12px;
+  cursor: row-resize;
+}
+
+.sql-splitter-horizontal::before {
+  width: 48px;
+  height: 4px;
+}
+
+.sql-main {
+  flex: 1;
+  min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+/* Tabs and their pane */
+.sql-tabs {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.sql-tab {
+  border: 1px solid transparent;
+  border-bottom: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 3px 12px;
+  border-radius: 6px 6px 0 0;
+  cursor: pointer;
+  font-size: 0.9em;
+}
+
+.sql-tab:hover {
+  background: var(--bg-secondary);
+}
+
+.sql-tab[aria-selected="true"] {
+  background: var(--bg-secondary);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+  font-weight: bold;
+  margin-bottom: -1px;
+}
+
+.sql-panes {
+  flex: none;
+  max-height: 35%;
   overflow-y: auto;
-  padding-bottom: 12px;
+  padding: 8px 10px;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-top: 0;
+  border-radius: 0 0 6px 6px;
+}
+
+.sql-pane-text {
+  color: var(--text-secondary);
+  font-size: 0.9em;
+}
+
+.sql-vorlagen-select {
+  width: auto;
+  display: inline-block;
+}
+
+.sql-vorlagen-info {
+  margin-left: 8px;
+}
+
+.sql-vorlagen-buttons {
+  margin-top: 6px;
+}
+
+.sql-vorlagen-kind {
+  display: inline-block;
+  width: 5.5em;
+}
+
+.sql-vorlagen-btn {
+  margin: 1px 2px;
+}
+
+/* Toolbar */
+.sql-toolbar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 6px 0;
+}
+
+.sql-toolbar-group {
+  display: inline-flex;
+  align-items: center;
+}
+
+.sql-hint {
+  margin-left: 4px;
+  font-size: 0.75em;
+  color: var(--text-secondary);
+}
+
+.sql-file-name {
+  font-weight: bold;
+  color: var(--text-secondary);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sql-toggle-files {
+  display: none;
+}
+
+.sql-status {
+  flex: 1 1 12em;
+  min-width: 0;
+  margin-left: auto;
+  text-align: right;
+  font-size: 0.9em;
+  line-height: 1.4;
+  max-height: 2.8em;
+  overflow-y: auto;
+}
+
+.sql-status-success {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-success);
+}
+
+.sql-status-error {
+  color: var(--text-danger);
+}
+
+/* Editor and results share the remaining height */
+.sql-editor-results {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sql-editor {
+  flex: 0 0 calc((100% - 12px) * var(--editor-ratio));
+  min-height: 80px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+}
+
+.sql-results {
+  flex: 1;
+  min-height: 80px;
+  overflow: auto;
+  background-color: var(--bg-secondary);
+  border-radius: 6px;
+  padding: 0;
+}
+
+@media (max-width: 1023px) {
+  .sql-ide {
+    flex-direction: column;
+    padding: 6px 0;
+  }
+
+  .sql-sidebar {
+    display: none;
+    width: auto;
+    max-height: 150px;
+    margin-bottom: 6px;
+  }
+
+  .sql-ide.files-open .sql-sidebar {
+    display: flex;
+  }
+
+  .sql-sidebar-title {
+    margin: 4px 0;
+  }
+
+  .sql-splitter-vertical {
+    display: none;
+  }
+
+  .sql-toggle-files {
+    display: inline-block;
+  }
 }
 
 .sql-online {
