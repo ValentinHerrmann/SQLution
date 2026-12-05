@@ -640,9 +640,9 @@ def test_query_link_is_url_encoded(student):
 # --------------------------------------------------------------------------------------
 
 def make_folder_project(tmp_path):
-    """A project with the marker (no conversion) and the folders 'Kunden' and 'Alt' ('Alt_deleted' is hidden)."""
+    """A project with the marker (no conversion) and the folders 'Kunden' and 'Alt' ('Alt_deleted' and 'SQL-Dump' are hidden)."""
     directory = str(tmp_path / 'p')
-    for folder in ('Kunden', 'Alt', 'Alt_deleted', '.versteckt'):
+    for folder in ('Kunden', 'Alt', 'Alt_deleted', 'SQL-Dump', '.versteckt'):
         os.makedirs(os.path.join(directory, folder))
     open(os.path.join(directory, qa.FOLDERS_MARKER), 'w').close()
     qa.save_access(directory, {})
@@ -657,6 +657,7 @@ def test_list_folders_and_queries_are_sorted_and_skip_deleted(tmp_path):
     write_query(directory, 'Kunden/Adressen')
     write_query(directory, 'Alt/X')
     write_query(directory, 'Alt_deleted/Y')
+    write_query(directory, 'SQL-Dump/Sicherung')
     assert qa.list_folders(directory) == ['Alt', 'Kunden']
     assert qa.list_queries(directory) == ['Anton', 'Zebra', 'Alt/X', 'Kunden/Adressen', 'Kunden/Liste']
     assert qa.list_folders(str(tmp_path / 'gibtsnicht')) == []
@@ -674,7 +675,7 @@ def test_check_name_rejects(name):
         qa.check_name(name)
 
 
-@pytest.mark.parametrize('name', ['', 'a/b', 'a\\b', '.a', '~a', 'Alt_deleted'])
+@pytest.mark.parametrize('name', ['', 'a/b', 'a\\b', '.a', '~a', 'Alt_deleted', 'SQL-Dump'])
 def test_check_folder_rejects(name):
     with pytest.raises(ValueError):
         qa.check_folder(name)

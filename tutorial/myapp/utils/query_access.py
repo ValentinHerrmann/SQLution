@@ -29,6 +29,7 @@ SQL_EXT = '.sql'
 BACKUP_EXT = '.sql_bak'
 FOLDER_SEP = '/'
 DELETED_SUFFIX = '_deleted'  # a deleted folder is kept as '<name>_deleted'
+HIDDEN_FOLDERS = ('SQL-Dump',)  # folders in a project that never hold queries
 FOLDERS_MARKER = '_ordner'  # empty file: the project is already converted to folders
 
 
@@ -61,13 +62,18 @@ def split_category(name):
     return category, label
 
 
+def _is_hidden_folder(name) -> bool:
+    """Deleted folders ('<name>_deleted'), HIDDEN_FOLDERS and names starting with '.' or '~' are no query folders."""
+    return name in HIDDEN_FOLDERS or name.endswith(DELETED_SUFFIX) or name.startswith(('.', '~'))
+
+
 def list_folders(directory) -> list:
-    """The folders of a project, sorted. Deleted folders ('<name>_deleted') are not listed."""
+    """The query folders of a project, sorted. Hidden folders (see _is_hidden_folder) are not listed."""
     if not os.path.isdir(directory):
         return []
     return sorted(f for f in os.listdir(directory)
                   if os.path.isdir(os.path.join(directory, f))
-                  and not f.endswith(DELETED_SUFFIX) and not f.startswith(('.', '~')))
+                  and not _is_hidden_folder(f))
 
 
 def _list_folder_queries(directory) -> list:
@@ -88,7 +94,7 @@ def list_queries(directory) -> list:
 
 def check_folder(name):
     """Raises ValueError if `name` cannot be a folder name."""
-    if not name or FOLDER_SEP in name or '\\' in name or name.startswith(('.', '~')) or name.endswith(DELETED_SUFFIX):
+    if not name or FOLDER_SEP in name or '\\' in name or _is_hidden_folder(name):
         raise ValueError(f"Invalid folder name: {name!r}")
     return name
 

@@ -121,21 +121,15 @@ async function on_delBtn_click(e, f) {
  */
 async function on_rnBtn_click(e, f) {
     e.stopPropagation();
-    const ok = await globalThis.showConfirmDialog(
-        `Datei "${f}" wirklich umbenennen?`,
-        "far fa-edit"
-    );
-    if (ok) {
-        const { folder, label } = fileList_splitName(f);
-        let newName = prompt('Neuer Dateiname', label.replace(/\.sql$/i, ''));
-        if (!newName) return;
-        if (!newName.toLowerCase().endsWith('.sql')) newName += '.sql';
-        if (folder) newName = `${folder}/${newName}`;
-        if (await renameFile(f, newName) && filenameOnLoad === f) {
-            filenameOnLoad = newName;
-        }
-        await loadFileList();
+    const { folder, label } = fileList_splitName(f);
+    let newName = await globalThis.showInputDialog(`Neuer Name für "${label}"`, label.replace(/\.sql$/i, ''));
+    if (!newName) return;
+    if (!newName.toLowerCase().endsWith('.sql')) newName += '.sql';
+    if (folder) newName = `${folder}/${newName}`;
+    if (await renameFile(f, newName) && filenameOnLoad === f) {
+        filenameOnLoad = newName;
     }
+    await loadFileList();
 }
 
 /**
@@ -146,11 +140,9 @@ async function on_rnBtn_click(e, f) {
 async function on_mvBtn_click(e, f) {
     e.stopPropagation();
     const { folder, label } = fileList_splitName(f);
-    const known = loadedFolders.join(', ');
-    let newFolder = prompt(`Ordner (leer = kein Ordner). Vorhandene Ordner: ${known}`, folder);
-    if (newFolder === null) return;
-    newFolder = newFolder.trim();
-    if (newFolder === folder) return;
+    const options = [{ value: '', label: '(kein Ordner)' }, ...loadedFolders.map((name) => ({ value: name, label: name }))];
+    const newFolder = await globalThis.showSelectDialog(`In welchen Ordner soll "${label}" verschoben werden?`, options, folder);
+    if (newFolder === null || newFolder === folder) return;
     const newName = newFolder ? `${newFolder}/${label}` : label;
     if (await renameFile(f, newName) && filenameOnLoad === f) {
         filenameOnLoad = newName;
@@ -360,7 +352,7 @@ async function on_addInFolderBtn_click(e, folder) {
  */
 async function on_rnFolderBtn_click(e, folder) {
     e.stopPropagation();
-    const newName = prompt('Neuer Ordnername', folder);
+    const newName = await globalThis.showInputDialog(`Neuer Name für den Ordner "${folder}"`, folder);
     if (!newName || newName === folder) return;
     if (await fileList_folderRequest('POST', { old: folder, new: newName }, newName)) {
         if (filenameOnLoad.startsWith(folder + '/')) {
@@ -649,7 +641,7 @@ async function loadFileIntoEditor(filename, liElement) {
  * @returns {Promise<boolean>} True if file was created successfully
  */
 async function addSQLFileDialog(sql = '', folder = '') {
-    let filename = prompt(folder ? `Dateiname (Ordner "${folder}")` : 'Dateiname');
+    let filename = await globalThis.showInputDialog(folder ? `Name der neuen SQL-Datei im Ordner "${folder}"` : 'Name der neuen SQL-Datei', '', 'fas fa-plus');
     if (!filename) return false;
     if (!filename.toLowerCase().endsWith('.sql')) filename += '.sql';
     if (folder) filename = `${folder}/${filename}`;
@@ -685,7 +677,7 @@ async function addSQLFileDialog(sql = '', folder = '') {
  * @returns {Promise<boolean>} True if the folder was created successfully
  */
 async function addFolderDialog() {
-    const name = prompt('Ordnername');
+    const name = await globalThis.showInputDialog('Name des neuen Ordners', '', 'fas fa-folder-plus');
     if (!name) return false;
     const ret = await fileList_folderRequest('PUT', { name: name }, name);
     await loadFileList();

@@ -32,7 +32,7 @@ function createModal(config) {
     let resolved = false;
     
     const safetyTimeout = setTimeout(() => {
-      if (!resolved) closeModal(false);
+      if (!resolved) closeModal(config.field ? null : false);
     }, 60000);
     
     const closeModal = (result) => {
@@ -48,19 +48,28 @@ function createModal(config) {
       modalContent.addEventListener('click', (e) => e.stopPropagation());
     }
     
-    // Attach button handlers
+    // Attach button handlers ('Ok' of a dialog with a field returns the field's value)
     config.handlers.forEach(handler => {
       const btn = document.getElementById(handler.id);
       btn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        closeModal(handler.result);
+        closeModal(handler.result === true && config.field ? config.field.value : handler.result);
       });
     });
     
-    // Handle clicking outside modal
+    // Optional text input or dropdown below the message (see showInputDialog, showSelectDialog)
+    if (config.field) {
+      modalContent.querySelector('p').after(config.field);
+      config.field.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') closeModal(config.field.value);
+      });
+      config.field.focus();
+    }
+    
+    // Handle clicking outside modal (a dialog with a field returns null, like 'Abbrechen')
     modal.addEventListener('click', (e) => {
-      if (e.target === modal) closeModal(false);
+      if (e.target === modal) closeModal(config.field ? null : false);
     });
   });
 }
@@ -104,6 +113,50 @@ function showAlertDialog(message, iconClass = 'fas fa-exclamation-triangle', col
   });
 }
 
+// Dialog with a text input or a dropdown: resolves to its value, or null for 'Abbrechen'
+function showFieldDialog(message, field, iconClass, color) {
+  const modalId = 'customFieldModal_' + Date.now();
+  const okId = modalId + '_ok';
+  const cancelId = modalId + '_cancel';
+  field.className = 'form-control';
+  field.style.marginBottom = '20px';
+
+  return createModal({
+    modalId: modalId,
+    message: message,
+    iconClass: iconClass,
+    color: color,
+    field: field,
+    buttons: `
+      <button id="${okId}" class="btn btn-primary" style="margin-right: 10px; pointer-events: auto;">Ok</button>
+      <button id="${cancelId}" class="btn btn-secondary" style="pointer-events: auto;">Abbrechen</button>
+    `,
+    handlers: [
+      { id: okId, result: true },
+      { id: cancelId, result: null }
+    ]
+  });
+}
+
+// Custom replacement for prompt(): resolves to the entered text, or null for 'Abbrechen'
+function showInputDialog(message, value = '', iconClass = 'fas fa-edit', color = "var(--accent-warning)") {
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.value = value;
+  return showFieldDialog(message, input, iconClass, color);
+}
+
+// Dialog with a dropdown: options are [{value, label}], resolves to the chosen value, or null for 'Abbrechen'
+function showSelectDialog(message, options, selected = '', iconClass = 'fas fa-folder-open', color = "var(--accent-warning)") {
+  const select = document.createElement('select');
+  for (const option of options) {
+    select.add(new Option(option.label, option.value, false, option.value === selected));
+  }
+  return showFieldDialog(message, select, iconClass, color);
+}
+
 // Make dialogs globally accessible
 globalThis.showConfirmDialog = showConfirmDialog;
 globalThis.showAlertDialog = showAlertDialog;
+globalThis.showInputDialog = showInputDialog;
+globalThis.showSelectDialog = showSelectDialog;
