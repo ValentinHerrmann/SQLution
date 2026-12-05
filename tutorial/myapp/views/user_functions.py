@@ -12,7 +12,7 @@ from myapp.utils.directories import *
 from myapp.utils.api_utils import *
 from myapp.utils.pdf_export import build_result_pdf, pdf_filename
 from myapp.utils import query_access
-from myapp.utils.placeholders import find_dropdowns, find_inputs, strip_dropdown_sql, substitute_placeholders
+from myapp.utils.placeholders import find_inputs, load_dropdowns, strip_dropdown_sql, substitute_placeholders
 from html import escape
 import re
 import os
@@ -77,19 +77,7 @@ def user_functions_execute(request):
 
             inputs = find_inputs(sql)
 
-            dropdowns = []
-            for name, dSql in find_dropdowns(sql):
-                if name in [drop['name'] for drop in dropdowns]:
-                    continue
-                cur = runSql(dSql, request.user.username)
-                options = [{
-                    'value': '' if row[0] is None else str(row[0]),
-                    'label': ', '.join('' if c is None else str(c) for c in row),
-                } for row in cur.fetchall()]
-                dropdowns.append({
-                    'name': name,
-                    'options': options
-                })
+            dropdowns = load_dropdowns(sql, request.user.username)
 
             sql = strip_dropdown_sql(sql)
 

@@ -1,5 +1,7 @@
 import re
 
+from myapp.utils.sqlite_connector import runSql
+
 DROPDOWN_RE = re.compile(r'\{([^{}]+)\}\[([^\]]+)\]')
 INPUT_RE = re.compile(r'\{([^{}\[\]]+)\}(?!\[)')
 PLACEHOLDER_RE = re.compile(r'\{([^{}]+)\}')
@@ -50,3 +52,23 @@ def substitute_placeholders(sql: str, values: dict) -> str:
         return value
 
     return PLACEHOLDER_RE.sub(replace, sql)
+
+
+def fill_placeholders(sql: str, values: dict) -> str:
+    """The SQL as Nutzerfunktionen run it: dropdown SQL removed, placeholders replaced by values."""
+    return substitute_placeholders(strip_dropdown_sql(sql), values)
+
+
+def load_dropdowns(sql: str, username: str):
+    """Options of all dropdowns {name}[SQL] (first one per name wins) as [{'name', 'options': [{'value', 'label'}]}]."""
+    dropdowns = []
+    for name, dropdown_sql in find_dropdowns(sql):
+        if name in [drop['name'] for drop in dropdowns]:
+            continue
+        cur = runSql(dropdown_sql, username)
+        options = [{
+            'value': '' if row[0] is None else str(row[0]),
+            'label': ', '.join('' if c is None else str(c) for c in row),
+        } for row in cur.fetchall()]
+        dropdowns.append({'name': name, 'options': options})
+    return dropdowns

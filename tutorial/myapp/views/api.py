@@ -5,6 +5,7 @@ from myapp.utils.decorators import is_db_admin, is_global_admin
 from django.contrib.auth.decorators import login_required,user_passes_test
 from myapp.utils.directories import get_user_directory, sqllock_get, sqllock_release
 from myapp.utils import api_utils, query_access
+from myapp.utils.placeholders import fill_placeholders, find_inputs, load_dropdowns
 from django.views.decorators.http import require_http_methods
 
 MSG_BUSY = "Server busy, please try again"
@@ -175,7 +176,10 @@ def api_run_sql(request) -> HttpResponse:
         body_unicode = request.body.decode('utf-8')
         body = json.loads(body_unicode)
         sql = body.get('sql', '')
-        
+        values = body.get('values')
+        if isinstance(values, dict):
+            sql = fill_placeholders(sql, values)
+
         result = api_utils.execute_sql_query(sql, request.user.username)
         
         if result['error'] and not sql:
@@ -189,6 +193,18 @@ def api_run_sql(request) -> HttpResponse:
     except Exception as e:
         print(f"Error in api_run_sql: {e}")
         return JsonResponse({'columns': [], 'result': [], 'error': str(e)}, status=500)
+
+@require_http_methods(['POST'])
+@login_required
+@user_passes_test(is_db_admin)
+def api_sql_placeholders(request) -> HttpResponse:
+    """Placeholders {name} and {name}[SQL] of the (resolved) SQL: input names and dropdown options."""
+    try:
+        sql = json.loads(request.body.decode('utf-8')).get('sql', '')
+        return JsonResponse({'inputs': find_inputs(sql), 'dropdowns': load_dropdowns(sql, request.user.username)})
+    except Exception as e:
+        print(f"Error in api_sql_placeholders: {e}")
+        return JsonResponse({'error': str(e)}, status=400)
 
 @require_http_methods(['POST'])
 @login_required
