@@ -16,6 +16,7 @@ from myapp.utils.diagram import load_json
 from myapp.utils.users import get_logged_in_users_count, get_session_details
 from myapp.utils.utils import timestamp
 from myapp import views_user
+from myapp.utils import query_access
 from myapp.utils.json_to_sql import ModelAnalyzer
 import re
 
@@ -142,20 +143,18 @@ def delete_sql_file(user_dir: str, filename: str) -> bool:
 
 def list_sql_files(user_dir: str) -> List[str]:
     """
-    List all SQL files in the user's directory.
+    List all SQL files in the user's directory and its folders ('Ordner/Name.sql').
     
     Args:
         user_dir: User's directory path
     
     Returns:
-        Sorted list of SQL filenames
+        SQL filenames: first the top-level ones, then folder by folder, each sorted
     
     Raises:
         Exception: If directory cannot be read
     """
-    files = [f for f in os.listdir(user_dir) if f.endswith(SQL_EXT)]
-    files.sort()
-    return files
+    return [name + SQL_EXT for name in query_access.list_queries(user_dir)]
 
 
 def execute_sql_query(sql: str, username: str) -> Dict[str, Any]:

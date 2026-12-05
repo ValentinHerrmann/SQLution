@@ -7,6 +7,7 @@ from myapp.utils.directories import get_user_directory, sqllock_get, sqllock_rel
 from myapp.utils import api_utils, query_access
 from django.views.decorators.http import require_http_methods
 
+MSG_BUSY = "Server busy, please try again"
 NO_DIAGRAM_SAVED = "Kein Diagramm gespeichert."
 
 
@@ -43,9 +44,13 @@ def api_sql(request, filename:str) -> HttpResponse:
     """GET reads, PUT creates (409 if it exists), POST saves (409 if the file was changed meanwhile), DELETE removes a SQL file."""
     user_dir = get_user_directory(request.user.username)
     try:
+        query_access.check_name(query_access.query_name(filename))
+    except ValueError:
+        return HttpResponse("Invalid file name", status=400)
+    try:
         sqllock_get(user_dir)
     except TimeoutError:
-        return HttpResponse("Server busy, please try again", status=503)
+        return HttpResponse(MSG_BUSY, status=503)
     try:
         if request.method == "PUT" or request.method == "POST":
             body_unicode = request.body.decode('utf-8')
@@ -96,21 +101,51 @@ def api_sql_rename(request) -> HttpResponse:
         query_access.rename_query(user_dir, body['old'], body['new'])
         return HttpResponse("File renamed successfully", status=200)
     except TimeoutError:
-        return HttpResponse("Server busy, please try again", status=503)
+        return HttpResponse(MSG_BUSY, status=503)
     except FileNotFoundError:
         return HttpResponse("File not found", status=404)
     except FileExistsError:
         return HttpResponse("A file with this name already exists", status=409)
+    except ValueError:
+        return HttpResponse("Invalid file name", status=400)
     except Exception as e:
         print(f"Error in api_sql_rename: {e}")
         return HttpResponse("Internal error while renaming the SQL file.", status=500)
+
+
+@require_http_methods(['PUT', 'POST', 'DELETE'])
+@login_required
+@user_passes_test(is_db_admin)
+def api_sql_folder(request) -> HttpResponse:
+    """PUT {name} creates, POST {old, new} renames, DELETE {name} deletes a folder for SQL files."""
+    user_dir = get_user_directory(request.user.username)
+    try:
+        body = json.loads(request.body.decode('utf-8'))
+        if request.method == "PUT":
+            query_access.create_folder(user_dir, body['name'])
+        elif request.method == "POST":
+            query_access.rename_folder(user_dir, body['old'], body['new'])
+        else:
+            query_access.delete_folder(user_dir, body['name'])
+        return HttpResponse("Folder saved successfully", status=200)
+    except TimeoutError:
+        return HttpResponse(MSG_BUSY, status=503)
+    except FileNotFoundError:
+        return HttpResponse("Folder not found", status=404)
+    except FileExistsError:
+        return HttpResponse("A folder with this name already exists", status=409)
+    except ValueError:
+        return HttpResponse("Invalid folder name", status=400)
+    except Exception as e:
+        print(f"Error in api_sql_folder: {e}")
+        return HttpResponse("Internal error while changing the folder.", status=500)
 
 
 @require_http_methods(['GET'])
 @login_required
 @user_passes_test(is_db_admin)
 def api_sql_list(request) -> HttpResponse:
-    """Return a JSON list of SQL filenames for the current user's directory."""
+    """Return the SQL filenames ('Ordner/Name.sql' for folder queries) and the folders of the current user's directory as JSON."""
     from myapp.utils.directories import sqllock_get
     user_dir = get_user_directory(request.user.username)
     try:
@@ -118,7 +153,7 @@ def api_sql_list(request) -> HttpResponse:
         if request.method == "GET":
             query_access.load_access(user_dir, lock_held=True)  # converts an old project once (see query_access)
             files = api_utils.list_sql_files(user_dir)
-            return JsonResponse({'files': files})
+            return JsonResponse({'files': files, 'folders': query_access.list_folders(user_dir)})
         else:
             return HttpResponse("Method not allowed", status=405)
     except Exception as e:

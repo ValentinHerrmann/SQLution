@@ -147,15 +147,19 @@
                     </summary>
                     <div style="display: flex; align-items: flex-start;">
                         <div>
-                            <br>Mit einem Namen der Form <i>Kategorie - Name</i> (Leerzeichen, Bindestrich, Leerzeichen) fasst du SQL-Abfragen zusammen. 
-                            Unter <i>„Nutzerfunktionen“</i> und in der Tabelle <i>„Freigaben“</i> stehen sie dann unter der Überschrift <i>Kategorie</i>,
-                            auf dem Button steht nur <i>Name</i>.
-                            Abfragen ohne <i> - </i> im Namen stehen unter <i>Allgemein</i>.
+                            <br>Mit Ordnern fasst du SQL-Abfragen zusammen. 
+                            Einen Ordner legst du im SQL-Editor mit dem Ordner-Button an. 
+                            Eine Abfrage in einem Ordner erstellst du mit dem <i>+</i> neben dem Ordner. 
+                            Mit <i>„Verschieben“</i> holst du eine vorhandene Abfrage in einen Ordner oder wieder heraus.
                             <br><br>
-                            <b>Beispiel:</b> <i>Kunden - Liste</i> und <i>Kunden - Suche</i> erscheinen unter der Überschrift <i>Kunden</i> als Buttons <i>Liste</i> und <i>Suche</i>.
+                            Unter <i>„Nutzerfunktionen“</i> und in der Tabelle <i>„Freigaben“</i> ist der Ordnername die Überschrift,
+                            auf dem Button steht nur der Name der Abfrage.
+                            Abfragen ohne Ordner stehen zuerst, ohne Überschrift.
                             <br><br>
-                            Nur das erste <i> - </i> trennt, in <i>Kunden - Liste - alle</i> heißt der Button also <i>Liste - alle</i>.
-                            Ein Bindestrich ohne Leerzeichen (z.B. <i>Kunden-Liste</i>) bildet keine Kategorie.
+                            <b>Beispiel:</b> <i>Kunden/Liste</i> und <i>Kunden/Suche</i> erscheinen unter der Überschrift <i>Kunden</i> als Buttons <i>Liste</i> und <i>Suche</i>.
+                            Es gibt nur eine Ebene: Ordner in Ordnern sind nicht möglich.
+                            <br><br>
+                            Alte Namen der Form <i>Kategorie - Name</i> wurden automatisch in Ordner verschoben (eine Kopie bleibt als <i>.sql_bak</i> erhalten).
                         </div>
                         <img src="{% static 'img/Category_Example.png' %}" alt="Nutzerfunktionen mit Kategorien als Überschriften" style="max-width: 230px; height: auto; border: 1px solid #ccc; border-radius: 6px; box-shadow: 1px 1px 6px #eee;">
                     </div>
@@ -168,10 +172,10 @@
                     <div style="display: flex; align-items: flex-start;">
                         <div>
                             <br>Mit <i>&lt;&lt;Name&gt;&gt;</i> setzt du den Inhalt einer anderen gespeicherten SQL-Abfrage an dieser Stelle ein, 
-                            z.B. <i style="color: var(--text-secondary);">SELECT * FROM (&lt;&lt;Kunden - Liste&gt;&gt;) WHERE ort="Passau"</i>.
+                            z.B. <i style="color: var(--text-secondary);">SELECT * FROM (&lt;&lt;Kunden/Liste&gt;&gt;) WHERE ort="Passau"</i>.
                             Variablen und Dropdowns aus der eingebundenen Abfrage funktionieren ebenfalls.
                             Ein abschließendes <i>;</i> und Kommentare der eingebundenen Abfrage werden automatisch entfernt.
-                            Benennst du eine Abfrage um, werden die <i>&lt;&lt;…&gt;&gt;</i> darauf nicht automatisch angepasst. 
+                            Liegt die Abfrage in einem Ordner, schreibst du <i>&lt;&lt;Ordner/Name&gt;&gt;</i>. Benennst oder verschiebst du eine Abfrage, werden die <i>&lt;&lt;…&gt;&gt;</i> darauf automatisch angepasst. 
                         </div>
                     </div>
                 </details>

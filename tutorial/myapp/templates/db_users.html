@@ -147,7 +147,7 @@ SQLution - Nutzer & Freigaben
               </thead>
               <tbody>
                 {% for category, queries in matrix.items %}
-                  <tr class="category"><td colspan="{{ names|length|add:2 }}">{{ category }}</td></tr>
+                  {% if category %}<tr class="category"><td colspan="{{ names|length|add:2 }}">{{ category }}</td></tr>{% endif %}
                   {% for query in queries %}
                     <tr class="access-row">
                       <td>{{ query.label }}</td>

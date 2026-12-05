@@ -14,7 +14,7 @@ SQLution - Nutzerfunktionen
     <ul>
       <li>Klicke auf einen Button, um die SQL-Abfrage auszuführen. Als Nutzer siehst du nur die für dich freigegebenen Abfragen, als Admin alle gespeicherten.</li>
       <li>Hat die Abfrage Eingabefelder oder Dropdown-Menüs, füllst du sie aus und klickst auf „Ausführen“.</li>
-      <li>Abfragen mit gleicher Überschrift gehören zu einer Kategorie. Auf dem Button steht nur der Name der Abfrage.</li>
+      <li>Abfragen im selben Ordner stehen unter dem Ordnernamen als Überschrift. Abfragen ohne Ordner stehen zuerst, ohne Überschrift.</li>
       <li>Das Ergebnis kannst du als PDF exportieren.</li>
     </ul>
   </div>
@@ -24,7 +24,7 @@ SQLution - Nutzerfunktionen
 
 <ul>
   {% for category, files in data.items %}
-    <h4>{{ category }}</h4>
+    {% if category %}<h4>{{ category }}</h4>{% endif %}
     <div class="margin-bottom-lg">
       {% for file in files %}
         <a href="{% url 'user_functions_execute' %}?file={{ file.file|urlencode }}" class="btn btn-primary margin-sm" style="margin-left: 0;">{{ file.name }}</a>
