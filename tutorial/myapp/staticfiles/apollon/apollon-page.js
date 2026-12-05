@@ -314,16 +314,31 @@ async function loadDbToEditor() {
   void loadDBJsonFromServer()
 }
 
-async function loadDBJsonFromServer() {
+// Fetch a saved diagram. Returns null (after an info alert) if none is saved yet (404);
+// throws on other errors so the caller's warning alert covers real failures.
+async function fetchDiagramJson(url, missingMessage) {
   let csrftoken = document.querySelector("[name=csrfmiddlewaretoken]").value
-  fetch("/api/db_diagram.json", {
+  let response = await fetch(url, {
     method: "GET",
     headers: { "Content-Type": "application/json", "X-CSRFToken": csrftoken },
   })
-    .then(function (response) {
-      return response.json()
-    })
+  if (response.status === 404) {
+    void showAlertDialog(missingMessage, "fas fa-info-circle", "var(--accent-info)")
+    return null
+  }
+  if (!response.ok) {
+    throw new Error("HTTP " + response.status)
+  }
+  return response.json()
+}
+
+async function loadDBJsonFromServer() {
+  fetchDiagramJson(
+    "/api/db_diagram.json",
+    "Es wurde noch kein Klassendiagramm als Datenbank importiert."
+  )
     .then(async function (data) {
+      if (data === null) return
       try {
         await loadIntoEditor(data)
         // The editor now differs from the diagram saved on the server.
@@ -351,15 +366,12 @@ async function loadDBJsonFromServer() {
 }
 
 async function loadEditorJsonFromServer(manuallyTriggered) {
-  let csrftoken = document.querySelector("[name=csrfmiddlewaretoken]").value
-  fetch("/api/editor_diagram.json", {
-    method: "GET",
-    headers: { "Content-Type": "application/json", "X-CSRFToken": csrftoken },
-  })
-    .then(function (response) {
-      return response.json()
-    })
+  fetchDiagramJson(
+    "/api/editor_diagram.json",
+    "Es ist noch kein Klassendiagramm gespeichert. Du kannst direkt im Editor mit einem neuen Diagramm beginnen."
+  )
     .then(async function (data) {
+      if (data === null) return
       try {
         await loadIntoEditor(data)
         if (manuallyTriggered) {
@@ -381,7 +393,7 @@ async function loadEditorJsonFromServer(manuallyTriggered) {
       void showAlertDialog(
         "Es konnte kein bestehendes Klassendiagramm vom Server geladen werden. Wenn du noch nie ein Klassendiagramm als Datenbank importiert hast, ist das normal. Ansonsten kannst du die Seite neu laden, dann erscheint dein Diagramm automatisch.",
         "fas fa-exclamation-triangle",
-        "orange"
+        "var(--accent-warning)"
       )
     })
 }

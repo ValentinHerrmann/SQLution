@@ -224,9 +224,9 @@ def read_diagram_json(user_dir: str, filename: str) -> bytes:
         File content as bytes
     
     Raises:
-        Exception: If file cannot be read
+        FileNotFoundError: If no diagram is saved yet
     """
-    with open(f'{user_dir}/{filename}', 'rb') as f:
+    with open(os.path.join(user_dir, filename), 'rb') as f:
         return f.read()
 
 
@@ -249,7 +249,7 @@ def save_diagram_json(user_dir: str, filename: str, data: bytes, process_diagram
     jsondict = json.loads(json_string)
     jsondict = ModelAnalyzer._renamed_element_ids_to_readble_names(jsondict)
     
-    with open(f'{user_dir}/{filename}', 'wb+') as f:
+    with open(os.path.join(user_dir, filename), 'wb+') as f:
         f.write(json.dumps(jsondict).encode('utf-8'))
     
     if process_diagram and username:

@@ -7,6 +7,8 @@ from myapp.utils.directories import get_user_directory, sqllock_get, sqllock_rel
 from myapp.utils import api_utils, query_access
 from django.views.decorators.http import require_http_methods
 
+NO_DIAGRAM_SAVED = "Kein Diagramm gespeichert."
+
 
 @require_http_methods(['GET'])
 def api_endpoints(request) -> HttpResponse:
@@ -177,6 +179,8 @@ def api_db_diagram_json(request):
             return HttpResponse("", status=200)
         else:
             return HttpResponse("", status=405)
+    except FileNotFoundError:
+        return HttpResponse(NO_DIAGRAM_SAVED, status=404)
     except Exception as e:
         print(f"Error: {e}")
         return HttpResponse("Internal error while handling database diagram JSON.", status=500)
@@ -201,6 +205,8 @@ def api_editor_diagram_json(request):
             return HttpResponse("", status=200)
         else:
             return HttpResponse("", status=405)
+    except FileNotFoundError:
+        return HttpResponse(NO_DIAGRAM_SAVED, status=404)
     except Exception as e:
         print(f"Error: {e}")
         return HttpResponse("Internal error while handling editor diagram JSON.", status=500)

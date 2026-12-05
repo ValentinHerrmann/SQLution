@@ -318,6 +318,22 @@ class TestDiagramOperations:
             result = api_utils.read_diagram_json(temp_dir, 'model.json')
             assert result == test_data
     
+    def test_read_diagram_json_missing_file_raises(self):
+        """Test reading a diagram that is not saved yet."""
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with pytest.raises(FileNotFoundError):
+                api_utils.read_diagram_json(temp_dir, 'model.json')
+    
+    def test_read_diagram_json_trailing_slash_dir(self):
+        """Test reading a diagram when the directory path ends with a slash."""
+        with tempfile.TemporaryDirectory() as temp_dir:
+            test_data = b'{"id": "diagram", "nodes": [], "edges": []}'
+            with open(os.path.join(temp_dir, 'model.json'), 'wb') as f:
+                f.write(test_data)
+            
+            result = api_utils.read_diagram_json(temp_dir + '/', 'model.json')
+            assert result == test_data
+    
     def test_save_diagram_json_without_processing(self):
         """Test saving diagram JSON without processing."""
         with tempfile.TemporaryDirectory() as temp_dir:

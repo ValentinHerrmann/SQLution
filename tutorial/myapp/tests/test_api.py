@@ -592,6 +592,23 @@ class TestApiDbDiagramJson:
         assert response.status_code == 500
         assert b"Internal error while handling database diagram JSON" in response.content
 
+    @patch('myapp.views.api.sqllock_release')
+    @patch('myapp.utils.directories.sqllock_get')
+    @patch('myapp.views.api.get_user_directory')
+    @patch('myapp.views.api.api_utils.read_diagram_json')
+    def test_api_db_diagram_json_missing_returns_404(self, mock_read, mock_get_dir, mock_lock, mock_unlock, mock_user):
+        """Test that a missing database diagram file yields 404."""
+        mock_get_dir.return_value = '/tmp/testuser_admin'
+        mock_read.side_effect = FileNotFoundError()
+
+        request = RequestFactory().get('/api/diagram/db')
+        request.user = mock_user
+
+        response = api.api_db_diagram_json(request)
+
+        assert response.status_code == 404
+        assert b"Kein Diagramm gespeichert" in response.content
+
 
 class TestApiEditorDiagramJson:
     """Tests for api_editor_diagram_json view (editor diagram)."""
@@ -673,6 +690,23 @@ class TestApiEditorDiagramJson:
 
         assert response.status_code == 500
         assert b"Internal error while handling editor diagram JSON" in response.content
+
+    @patch('myapp.views.api.sqllock_release')
+    @patch('myapp.utils.directories.sqllock_get')
+    @patch('myapp.views.api.get_user_directory')
+    @patch('myapp.views.api.api_utils.read_diagram_json')
+    def test_api_editor_diagram_json_missing_returns_404(self, mock_read, mock_get_dir, mock_lock, mock_unlock, mock_user):
+        """Test that a missing editor diagram file yields 404."""
+        mock_get_dir.return_value = '/tmp/testuser_admin'
+        mock_read.side_effect = FileNotFoundError()
+
+        request = RequestFactory().get('/api/diagram/editor')
+        request.user = mock_user
+
+        response = api.api_editor_diagram_json(request)
+
+        assert response.status_code == 404
+        assert b"Kein Diagramm gespeichert" in response.content
 
 
 class TestGetSystemData:
