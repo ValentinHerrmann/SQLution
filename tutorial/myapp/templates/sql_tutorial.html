@@ -57,20 +57,29 @@
         <section id="topic-users" class="sql-topic" role="tabpanel" aria-labelledby="subtab-users" hidden>
             <div class="sql-topic-text">
                 <h4 class="sql-topic-title">Mehrere Nutzer mit unterschiedlichen Rechten</h4>
-                Deine Datenbank hat einen Admin-Account (mit dem bist du gerade eingeloggt), um die Datenbank mit SQL-Abfragen zu erstellen.
-                            Unter <i>„Nutzer & Freigaben“</i> legst du dir selbst Nutzer-Accounts an. Diese können nichts an der Datenbank ändern,
-                            sondern nur die SQL-Abfragen ausführen, die du für sie freigegeben hast.
-                            <br><br>
-                            Das eignet sich zum Beispiel gut, wenn verschiedene Mitarbeiter:innen einer Firma auf unterschiedliche Daten zugreifen sollen.
-                            Beispielsweise die Finanzabteilung auf die Gehaltsdaten, die Personalabteilung auf die Adressdaten der Mitarbeiter:innen und den Schichtplan dürfen alle ansehen.
-                            <br><br>
-                            Heißt dein Projekt z.B. <i>'firma'</i> und du legst die Nutzer <i>'finanz'</i> und <i>'personal'</i> an, melden sie sich mit <i>'firma_finanz'</i> und <i>'firma_personal'</i> an.
-                            In der Tabelle <i>„Freigaben“</i> setzt du dann für jede SQL-Abfrage einen Haken bei den Nutzern, die sie sehen und ausführen dürfen:
-                            <i>'Gehälter'</i> nur bei <i>finanz</i>, <i>'Schichtplan'</i> bei <i>„Alle“</i>. <i>„Alle“</i> gilt auch für Nutzer, die du später anlegst.
-                            <br><br>
-                            Früher wurde das über den Namen der SQL-Abfrage gesteuert (z.B. <i>'finanz_Gehälter'</i>). Solche Abfragen wurden automatisch umbenannt und freigegeben;
-                            die alte Datei liegt als Sicherung mit der Endung <i>.sql_bak</i> im Projekt.
+                Mit deinem Admin-Account erstellst du die Datenbank und die SQL-Abfragen.
+                Nutzer, die du unter <i>„Nutzer & Freigaben“</i> anlegst, können nichts ändern, sondern nur die SQL-Abfragen ausführen, die du für sie freigegeben hast.
             </div>
+            <ol class="sql-steps">
+                <li class="sql-step">
+                    <b>1.</b> Nutzer anlegen: Bei Projekt <i>'firma'</i> melden sich <i>finanz</i> und <i>personal</i> als <i>'firma_finanz'</i> und <i>'firma_personal'</i> an.
+                    <figure class="sql-step-figure">
+                        <img src="{% static 'img/Users_Create.png' %}" alt="Nutzer anlegen mit den Namen finanz und personal" class="sql-topic-img">
+                    </figure>
+                </li>
+                <li class="sql-step">
+                    <b>2.</b> Freigaben setzen: Ein Haken erlaubt dem Nutzer die SQL-Abfrage, <i>„Alle“</i> gilt auch für später angelegte Nutzer.
+                    <figure class="sql-step-figure">
+                        <img src="{% static 'img/Users_Access.png' %}" alt="Tabelle Freigaben: Gehälter nur für finanz, Schichtplan für alle" class="sql-topic-img">
+                    </figure>
+                </li>
+                <li class="sql-step">
+                    <b>3.</b> So sieht es <i>firma_finanz</i> unter <i>„Nutzerfunktionen“</i>: nur <i>Gehälter</i> und <i>Schichtplan</i>.
+                    <figure class="sql-step-figure">
+                        <img src="{% static 'img/Users_View.png' %}" alt="Nutzerfunktionen von firma_finanz mit Gehälter und Schichtplan" class="sql-topic-img">
+                    </figure>
+                </li>
+            </ol>
         </section>
         <section id="topic-vars" class="sql-topic" role="tabpanel" aria-labelledby="subtab-vars" hidden>
             <div class="sql-topic-text">

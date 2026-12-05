@@ -395,6 +395,20 @@ html, body {
   box-shadow: 0 1px 4px var(--shadow-medium);
 }
 
+.sql-steps {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.sql-step-figure {
+  margin: 8px 0 0;
+}
+
 .sql-pane-text {
   color: var(--text-secondary);
   font-size: 0.9em;
