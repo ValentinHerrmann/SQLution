@@ -8,7 +8,7 @@ import os
 import sys
 import tempfile
 import shutil
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, patch, mock_open
 
 # Ensure `tutorial` package is importable
 tests_dir = os.path.dirname(__file__)
@@ -317,6 +317,18 @@ class TestDiagramOperations:
             
             result = api_utils.read_diagram_json(temp_dir, 'model.json')
             assert result == test_data
+    
+    def test_read_diagram_json_missing_file_raises(self):
+        """Test reading a diagram that is not saved yet."""
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with pytest.raises(FileNotFoundError):
+                api_utils.read_diagram_json(temp_dir, 'model.json')
+    
+    def test_read_diagram_json_trailing_slash_dir(self):
+        """Test that a directory path ending with a slash gives no double slash."""
+        with patch('builtins.open', mock_open(read_data=b'{}')) as mocked_open:
+            api_utils.read_diagram_json('user_databases/schule/', 'model.json')
+        assert mocked_open.call_args[0][0] == 'user_databases/schule/model.json'
     
     def test_save_diagram_json_without_processing(self):
         """Test saving diagram JSON without processing."""

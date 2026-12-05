@@ -7,6 +7,17 @@ from myapp.utils.directories import get_user_directory, sqllock_get, sqllock_rel
 from myapp.utils import api_utils, query_access
 from django.views.decorators.http import require_http_methods
 
+NO_DIAGRAM_SAVED = "Kein Diagramm gespeichert."
+
+
+def _read_diagram_response(user_dir: str, filename: str) -> HttpResponse:
+    """Return the saved diagram, or 404 if none is saved yet (normal for a new project)."""
+    try:
+        file_content = api_utils.read_diagram_json(user_dir, filename)
+    except FileNotFoundError:
+        return HttpResponse(NO_DIAGRAM_SAVED, status=404)
+    return HttpResponse(file_content, content_type="application/json")
+
 
 @require_http_methods(['GET'])
 def api_endpoints(request) -> HttpResponse:
@@ -169,8 +180,7 @@ def api_db_diagram_json(request):
     try:
         sqllock_get(user_dir)
         if request.method == "GET":
-            file_content = api_utils.read_diagram_json(user_dir, 'model.json')
-            return HttpResponse(file_content, content_type="application/json")
+            return _read_diagram_response(user_dir, 'model.json')
         elif request.method == "POST":
             api_utils.save_diagram_json(user_dir, 'model.json', request.body, 
                                        process_diagram=True, username=request.user.username)
@@ -194,8 +204,7 @@ def api_editor_diagram_json(request):
     try:
         sqllock_get(user_dir)
         if request.method == "GET":
-            file_content = api_utils.read_diagram_json(user_dir, 'editor_model.json')
-            return HttpResponse(file_content, content_type="application/json")
+            return _read_diagram_response(user_dir, 'editor_model.json')
         elif request.method == "POST":
             api_utils.save_diagram_json(user_dir, 'editor_model.json', request.body)
             return HttpResponse("", status=200)
