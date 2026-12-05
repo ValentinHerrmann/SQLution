@@ -11,6 +11,33 @@
                 <p style="color: var(--text-secondary);">{{ tablescheme|safe }}</p>
             </div>
         </details>
+        <details class="single-details" style="width: 100%;">
+            <summary class="collapsible-summary" onclick="toggleIcon(this)">
+                <b style="font-size: 1.2em;"><i class="far fa-caret-square-right details-icon"></i> Vorlagen (aufklappen/zuklappen)</b>
+            </summary>
+            <div style="color: var(--text-secondary);">
+                {% if vorlagen %}
+                <label for="vorlagen-table">Tabelle:</label>
+                <select id="vorlagen-table" class="form-control form-control-sm" style="width: auto; display: inline-block;">
+                    {% for table in vorlagen %}<option value="{{ table.name }}">{{ table.name }}</option>{% endfor %}
+                </select>
+                <span style="margin-left: 8px;">Ein Klick fügt die Vorlage an der Cursor-Position im Editor ein.</span>
+                <div id="vorlagen-buttons" style="margin-top: 6px;">
+                    {% for table in vorlagen %}
+                    <div data-vorlagen-table="{{ table.name }}"{% if not forloop.first %} hidden{% endif %}>
+                        {% for group in table.groups %}
+                        <div>
+                            <b style="display: inline-block; width: 5.5em;">{{ group.kind }}</b>{% for item in group.items %}<button type="button" class="btn btn-primary btn-sm" style="margin: 1px 2px;" data-sql="{{ item.sql }}" title="{{ item.sql }}">{{ item.label }}</button>{% endfor %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p>Noch keine Tabellen vorhanden – sobald du im Klassendiagramm Tabellen angelegt hast, findest du hier Vorlagen für SELECT, INSERT, UPDATE und DELETE.</p>
+                {% endif %}
+            </div>
+        </details>
         <details style="width: 100%;">
             <summary class="collapsible-summary" onclick="toggleIcon(this)">
                 <b style="font-size: 1.2em;"><i class="far fa-caret-square-right details-icon"></i> Tutorial (aufklappen/zuklappen)</b>
@@ -23,14 +50,17 @@
                     <div style="display: flex; align-items: flex-start;">
                         <div>
                             <br>
-                            Im Code-Editor kannst du Dateien anlegen und benennen. 
-                            Diese werden dem Nutzer dann mit dem Namen angezeigt, den du eingegeben hast,
-                            sobald du sie unter <i>„Nutzer & Freigaben“</i> für ihn freigegeben hast. Neue SQL-Abfragen siehst zunächst nur du.<br>
-                            <b> Änderungen werden erst gespeichert, wenn du auf "Änderungen speichern" klickst!</b> 
-                            Das Speichern kann außerdem nicht rückgängig gemacht werden!<br>
+                            Mit dem <i>„+“</i> im Dateiexplorer legst du eine neue SQL-Abfrage an und gibst ihr einen Namen. 
+                            Nutzer sehen sie unter <i>„Nutzerfunktionen“</i> mit genau diesem Namen,
+                            sobald du sie unter <i>„Nutzer & Freigaben“</i> für sie freigegeben hast. Neue SQL-Abfragen sind zunächst für niemanden außer dir freigegeben.<br>
+                            <b>Änderungen werden erst gespeichert, wenn du die Datei speicherst!</b> 
+                            Das Speichern kann nicht rückgängig gemacht werden. 
+                            Wechselst du die Datei oder die Seite mit ungespeicherten Änderungen, wirst du gefragt, ob du speichern möchtest.
+                            Wurde die Datei inzwischen von jemand anderem geändert (z.B. in einem anderen Browser-Tab), fragt dich die Seite vor dem Überschreiben.<br>
+                            Der <i>Playground</i> dient nur zum Ausprobieren und kann nicht gespeichert werden.<br>
                         </div>
-                        <img src="{% static 'img/NewQuery.png' %}" alt="SQL Variablen Beispiel" style="max-width: 270px; height: auto; border: 1px solid #ccc; border-radius: 6px; box-shadow: 1px 1px 6px #eee;">
-                        <img src="{% static 'img/QueriesUser.png' %}" alt="SQL Variablen Beispiel" style="max-width: 230px; height: auto; border: 1px solid #ccc; border-radius: 6px; box-shadow: 1px 1px 6px #eee;">
+                        <img src="{% static 'img/NewQuery.png' %}" alt="Neue SQL-Abfrage im Dateiexplorer anlegen" style="max-width: 270px; height: auto; border: 1px solid #ccc; border-radius: 6px; box-shadow: 1px 1px 6px #eee;">
+                        <img src="{% static 'img/QueriesUser.png' %}" alt="Nutzerfunktionen mit den freigegebenen SQL-Abfragen" style="max-width: 230px; height: auto; border: 1px solid #ccc; border-radius: 6px; box-shadow: 1px 1px 6px #eee;">
                     </div>
                 </details>
 
@@ -64,15 +94,17 @@
                     <div style="display: flex; align-items: flex-start;">
                         <div>
                             <br>In gespeicherten SQL-Abfragen kannst du mit geschweiften Klammern <i>{Variablen}</i> verwenden. 
-                            Führt der Nutzer die Abfrage aus, muss er für jede Variable einen Wert eingeben und diese werden dann 1:1 eingesetzt. 
+                            Führt der Nutzer die Abfrage unter <i>„Nutzerfunktionen“</i> aus, muss er für jede Variable einen Wert eingeben und dieser wird dann 1:1 eingesetzt. 
                             <br>
                             <br>
                             <b>Beispiel:</b> 
                             <i style="color: var(--text-secondary);">SELECT * FROM Schueler WHERE vorname="{Name}"</i> 
                             <br> ➔ Nutzer gibt Max ein 
                             <br> ➔ <i style="color: var(--text-secondary);">SELECT * FROM Schueler WHERE vorname="Max"</i> wird ausgeführt
+                            <br><br>
+                            Fertige Vorlagen mit Variablen und Dropdowns für SELECT, INSERT, UPDATE und DELETE findest du oben unter <i>„Vorlagen“</i>.
                         </div>
-                        <img src="{% static 'img/Variable_Example.png' %}" alt="SQL Variablen Beispiel" style="max-width: 230px; height: auto; border: 1px solid #ccc; border-radius: 6px; box-shadow: 1px 1px 6px #eee;">
+                        <img src="{% static 'img/Variable_Example.png' %}" alt="Eingabefeld für eine Variable in den Nutzerfunktionen" style="max-width: 230px; height: auto; border: 1px solid #ccc; border-radius: 6px; box-shadow: 1px 1px 6px #eee;">
                     </div>
                 </details>
 
@@ -85,10 +117,10 @@
                         Statt einer freien Texteingabe für Variablen kannst du auch ein Dropdown-Menü mit 
                         vorgegebenen Optionen verwenden.
 
-                        Die Optionen werden als SQL-Abfrage in eckigen Klammern nach der Variable angegeben 
-                        <i style="color: var(--text-secondary);">{Variable}[SQL-Abfrage]</i> angegeben.
+                        Die Optionen werden als SQL-Abfrage in eckigen Klammern direkt hinter der Variable angegeben:
+                        <i style="color: var(--text-secondary);">{Variable}[SQL-Abfrage]</i>.
 
-                        Der Wert in der <b>ersten Spalte der gewählten Option</b> wird dann als <b>Wert für die Variable</b> verwendet.
+                        Im Dropdown werden alle Spalten der Ergebniszeilen angezeigt. Der Wert in der <b>ersten Spalte der gewählten Zeile</b> wird dann als <b>Wert für die Variable</b> verwendet.
 
                         <br>
                         <br>
@@ -103,10 +135,46 @@
                         Apostrophe in Eingaben (z.B. O'Brien) werden innerhalb von Anführungszeichen automatisch behandelt.
 
                         <br><br>
-                        Beim Ausführen auf dieser Seite, wird statt eines Dropdowns ein Textfeld angezeigt.
-                </div>
-                <img src="{% static 'img/Dropdown_Example.png' %}" alt="SQL Variablen Beispiel" style="max-width: 230px; height: auto; border: 1px solid #ccc; border-radius: 6px; box-shadow: 1px 1px 6px #eee;">
-            </div>
+                        Beim Ausführen im Code-Editor auf dieser Seite wird statt eines Dropdowns ein Textfeld angezeigt.
+                        </div>
+                        <img src="{% static 'img/Dropdown_Example.png' %}" alt="Dropdown-Menü für eine Variable in den Nutzerfunktionen" style="max-width: 230px; height: auto; border: 1px solid #ccc; border-radius: 6px; box-shadow: 1px 1px 6px #eee;">
+                    </div>
+                </details>
+
+                <details class="single-details" style="width: 100%;">
+                    <summary class="collapsible-summary" onclick="toggleIcon(this)">
+                        <i><i class="far fa-caret-square-right details-icon"></i> Kategorien</i>
+                    </summary>
+                    <div style="display: flex; align-items: flex-start;">
+                        <div>
+                            <br>Mit einem Namen der Form <i>Kategorie - Name</i> (Leerzeichen, Bindestrich, Leerzeichen) fasst du SQL-Abfragen zusammen. 
+                            Unter <i>„Nutzerfunktionen“</i> und in der Tabelle <i>„Freigaben“</i> stehen sie dann unter der Überschrift <i>Kategorie</i>,
+                            auf dem Button steht nur <i>Name</i>.
+                            Abfragen ohne <i> - </i> im Namen stehen unter <i>Allgemein</i>.
+                            <br><br>
+                            <b>Beispiel:</b> <i>Kunden - Liste</i> und <i>Kunden - Suche</i> erscheinen unter der Überschrift <i>Kunden</i> als Buttons <i>Liste</i> und <i>Suche</i>.
+                            <br><br>
+                            Nur das erste <i> - </i> trennt, in <i>Kunden - Liste - alle</i> heißt der Button also <i>Liste - alle</i>.
+                            Ein Bindestrich ohne Leerzeichen (z.B. <i>Kunden-Liste</i>) bildet keine Kategorie.
+                        </div>
+                        <img src="{% static 'img/Category_Example.png' %}" alt="Nutzerfunktionen mit Kategorien als Überschriften" style="max-width: 230px; height: auto; border: 1px solid #ccc; border-radius: 6px; box-shadow: 1px 1px 6px #eee;">
+                    </div>
+                </details>
+
+                <details class="single-details" style="width: 100%;">
+                    <summary class="collapsible-summary" onclick="toggleIcon(this)">
+                        <i><i class="far fa-caret-square-right details-icon"></i> Andere Abfrage einbinden</i>
+                    </summary>
+                    <div style="display: flex; align-items: flex-start;">
+                        <div>
+                            <br>Mit <i>&lt;&lt;Name&gt;&gt;</i> setzt du den Inhalt einer anderen gespeicherten SQL-Abfrage an dieser Stelle ein, 
+                            z.B. <i style="color: var(--text-secondary);">SELECT * FROM (&lt;&lt;Kunden - Liste&gt;&gt;) WHERE ort="Passau"</i>.
+                            Variablen und Dropdowns aus der eingebundenen Abfrage funktionieren ebenfalls.
+                            Ein abschließendes <i>;</i> und Kommentare der eingebundenen Abfrage werden automatisch entfernt.
+                            Benennst du eine Abfrage um, werden die <i>&lt;&lt;…&gt;&gt;</i> darauf nicht automatisch angepasst. 
+                        </div>
+                    </div>
+                </details>
         </details>
     </div>
 </div>

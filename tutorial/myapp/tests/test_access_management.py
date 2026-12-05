@@ -7,6 +7,7 @@ It reuses the fixtures and helpers of test_account_management.py.
 import io
 import json
 import os
+import sqlite3
 import zipfile
 from datetime import timedelta
 
@@ -19,6 +20,7 @@ import myapp.views.files  # noqa: F401
 import myapp.views.user_functions  # noqa: F401
 from myapp.models import get_profile
 from myapp.utils import account_management as am
+from myapp.utils.api_utils import MSG_INCLUDE_NOT_FOUND, MSG_INCLUDE_TOO_DEEP, resolve_subqueries, strip_sql_comments
 from myapp.utils import db_users as du
 from myapp.utils import query_access as qa
 from myapp.utils.directories import get_user_home_directory
@@ -356,7 +358,7 @@ def test_category_prefix_hidden_on_buttons_and_matrix(student):
     content = c.get('/user_functions/').content.decode()
     assert '<h4>Kunden</h4>' in content
     assert '>Liste</a>' in content
-    assert '?file=Kunden - Liste"' in content
+    assert '?file=Kunden%20-%20Liste"' in content
 
     content = c.get('/db_users/').content.decode()
     assert '<td>Liste</td>' in content
@@ -545,3 +547,87 @@ def test_sql_ide_links_versioned_static_files(student):
     response = client_for(student).get('/sql_ide/')
     assert response.status_code == 200
     assert 'file_list.js?v=' in response.content.decode()
+
+
+def test_sql_ide_contains_template_schema(student):
+    directory = project_dir(student)
+    os.makedirs(directory, exist_ok=True)
+    with sqlite3.connect(os.path.join(directory, 'datenbank.db')) as con:
+        con.execute('CREATE TABLE Lehrer(id INTEGER PRIMARY KEY, name TEXT)')
+    content = client_for(student).get('/sql_ide/').content.decode()
+    assert 'vorlagen-schema' not in content
+    assert 'sql_templates.js?v=' in content
+    assert '<option value="Lehrer">Lehrer</option>' in content
+    assert 'data-vorlagen-table="Lehrer"' in content
+    assert 'data-sql="SELECT id, name\nFROM Lehrer;"' in content
+    assert 'title="DELETE FROM Lehrer' in content
+    assert '>Einfach</button>' in content
+
+
+def test_sql_ide_shows_only_first_table_buttons(student):
+    directory = project_dir(student)
+    os.makedirs(directory, exist_ok=True)
+    with sqlite3.connect(os.path.join(directory, 'datenbank.db')) as con:
+        con.execute('CREATE TABLE Lehrer(id INTEGER PRIMARY KEY, name TEXT)')
+        con.execute('CREATE TABLE Schule(id INTEGER PRIMARY KEY, name TEXT)')
+    content = client_for(student).get('/sql_ide/').content.decode()
+    assert content.count('data-vorlagen-table="') == 2
+    assert content.count(' hidden>') == 1
+
+
+def test_sql_ide_without_tables_shows_hint(student):
+    content = client_for(student).get('/sql_ide/').content.decode()
+    assert 'Noch keine Tabellen vorhanden' in content
+    assert 'id="vorlagen-table"' not in content
+
+
+# --------------------------------------------------------------------------------------
+# Included queries <<Name>>
+# --------------------------------------------------------------------------------------
+
+def test_included_query_loses_trailing_semicolon(student):
+    write_query(project_dir(student), 'Kunden', 'SELECT * FROM Kunden;\n')
+    sql = resolve_subqueries('SELECT * FROM (<<Kunden>>) WHERE ort = 1', student.username)
+    assert sql == 'SELECT * FROM (SELECT * FROM Kunden) WHERE ort = 1'
+
+
+def test_included_query_loses_comments(student):
+    write_query(project_dir(student), 'Kunden', 'SELECT * -- alle Spalten\nFROM Kunden /* Tabelle */\nWHERE name = \'a--b\'; -- Ende')
+    sql = resolve_subqueries('SELECT * FROM (<<Kunden>>) WHERE 1', student.username)
+    assert sql == "SELECT * FROM (SELECT *  FROM Kunden   WHERE name = 'a--b') WHERE 1"
+
+
+def test_strip_sql_comments_keeps_literals():
+    assert strip_sql_comments("SELECT '-- x', \"/* y */\", 'it''s -- z' -- c") == "SELECT '-- x', \"/* y */\", 'it''s -- z' "
+
+
+def test_included_query_name_with_parentheses(student):
+    write_query(project_dir(student), 'Kunden (alt)', 'SELECT 1')
+    assert resolve_subqueries('SELECT * FROM (<<Kunden (alt)>>)', student.username) == 'SELECT * FROM (SELECT 1)'
+
+
+def test_missing_included_query_is_shown_as_error_page(student):
+    write_query(project_dir(student), 'Kaputt', 'SELECT * FROM (<<Gibtsnicht>>)')
+    c = client_for(student)
+
+    response = c.get('/user_functions/execute/?file=Kaputt')
+    assert response.status_code == 200
+    assert "Eine eingebundene SQL-Datei wurde nicht gefunden." in response.content.decode()
+
+    response = c.post('/api/sql/resolve_subqueries', data=json.dumps({'sql': '<<Gibtsnicht>>'}), content_type='application/json')
+    assert response.status_code == 400
+    assert response.content.decode() == MSG_INCLUDE_NOT_FOUND
+
+
+def test_too_deep_included_query_returns_fixed_message(student):
+    write_query(project_dir(student), 'Schleife', 'SELECT * FROM (<<Schleife>>)')
+    c = client_for(student)
+    response = c.post('/api/sql/resolve_subqueries', data=json.dumps({'sql': '<<Schleife>>'}), content_type='application/json')
+    assert response.status_code == 400
+    assert response.content.decode() == MSG_INCLUDE_TOO_DEEP
+
+
+def test_query_link_is_url_encoded(student):
+    write_query(project_dir(student), 'Kunden & Lieferanten - Liste')
+    content = client_for(student).get('/user_functions/').content.decode()
+    assert '?file=Kunden%20%26%20Lieferanten%20-%20Liste"' in content

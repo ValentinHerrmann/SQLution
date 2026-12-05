@@ -381,20 +381,51 @@ def log_and_rotate_system_data(response_data: Dict[str, Any]) -> None:
 
 
 
+# string literals (kept as they are) or comments (removed)
+_LITERAL_OR_COMMENT_RE = re.compile(r"""'(?:[^']|'')*'|"(?:[^"]|"")*"|(--[^\r\n]*)|(/\*.*?\*/)""", re.DOTALL)
+
+
+def strip_sql_comments(sql: str) -> str:
+    """Removes -- and /* */ comments, but not inside '...' or "..." literals."""
+    def replace(match):
+        if match.group(1) is not None:
+            return ''
+        if match.group(2) is not None:
+            return ' '
+        return match.group(0)
+
+    return _LITERAL_OR_COMMENT_RE.sub(replace, sql)
+
+
+def prepare_included_sql(sql: str) -> str:
+    """The SQL of an included query as one line without comments and trailing ';'."""
+    sql = strip_sql_comments(sql)
+    # replace line break with one whitespace
+    # as system independant as possible
+    sql = sql.replace('\r\n', ' ').replace('\n', ' ').replace('\r', ' ')
+    return sql.strip(' \t;')
+
+
+MSG_INCLUDE_NOT_FOUND = "Eine eingebundene SQL-Datei wurde nicht gefunden."
+MSG_INCLUDE_TOO_DEEP = "Die Subquery-Verschachtelung ist zu tief (Endlosschleife?)."
+
+
 def resolve_subqueries(sql:str, username:str, max_depth:int = 20) -> str:
-    for i in range(max_depth):
-        extFiles = re.findall(r'<<([^(>>)]+?)>>', sql)
-        if not extFiles or len(extFiles) == 0:
+    for _ in range(max_depth):
+        # names can contain parentheses, but not < or > (keeps the pattern linear)
+        ext_files = re.findall(r'<<([^<>]+)>>', sql)
+        if not ext_files:
             return sql
-        for ext in extFiles:
-            extPath = fullpath(get_user_directory(username), ext.replace('.sql','')+'.sql')
-            if os.path.exists(extPath):
-                with open(extPath, "r") as f:
-                    extSql = f.read()
-                    # replace line break with one whitespace
-                    # as system independant as possible
-                    extSql = extSql.replace('\r\n', ' ').replace('\n', ' ').replace('\r', ' ')
-                    sql = sql.replace(f'<<{ext}>>', extSql)
+        for ext in ext_files:
+            ext_path = fullpath(get_user_directory(username), ext.replace('.sql','')+'.sql')
+            if os.path.exists(ext_path):
+                with open(ext_path, "r") as f:
+                    sql = sql.replace(f'<<{ext}>>', prepare_included_sql(f.read()))
             else:
-                raise Exception(f"Fehler: Eingebundene SQL-Datei '{ext}.sql' nicht gefunden.")
-    raise RecursionError("Fehler: Maximale Subquery-Verschachtelungstiefe erreicht: " + str(max_depth))
+                raise FileNotFoundError(f"Eingebundene SQL-Datei '{ext}.sql' nicht gefunden.")
+    raise RecursionError("Maximale Subquery-Verschachtelungstiefe erreicht: " + str(max_depth))
+
+
+def subquery_error_message(err: Exception) -> str:
+    """Fixed message for the user (no exception text) for errors of resolve_subqueries."""
+    return MSG_INCLUDE_NOT_FOUND if isinstance(err, FileNotFoundError) else MSG_INCLUDE_TOO_DEEP

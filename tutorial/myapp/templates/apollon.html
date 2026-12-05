@@ -22,9 +22,10 @@ SQLution - Klassendiagramm
             <button id="db-diagram-help-close" class="help-overlay-close" aria-label="Overlay schließen">×</button>
             <h5><i class="fas fa-lightbulb"></i><span>Klassendiagramm</span></h5>
             <ul>
-              <li>Nutze die Pfeil-Buttons, um zwischen Diagramm-Editor und Datenbank zu synchronisieren.</li>
-              <li>Speichere mit dem Disketten-Icon ohne das Diagramm direkt als Datenbank zu laden (wenn du das Diagramm als Datenbank lädst, passiert das automatisch).</li>
-              <li>Bevor du die Seite wechselst, wirst du immer dazu aufgefordert, damit nichts verloren geht.</li>
+              <li>Pfeil nach oben: Das Diagramm wird als neue Datenbank geladen. Die bisherige Datenbank wird dabei vollständig gelöscht! Das Diagramm wird dabei auch gespeichert.</li>
+              <li>Pfeil nach unten: Die aktuelle Datenbank wird als Diagramm in den Editor geladen. Das Diagramm im Editor wird dabei ersetzt.</li>
+              <li>Mit dem Disketten-Icon speicherst du nur das Diagramm auf dem Server. Die Datenbank bleibt unverändert.</li>
+              <li>Hast du ungespeicherte Änderungen und wechselst die Seite, wirst du gefragt, ob das Diagramm gespeichert werden soll.</li>
             </ul>
           </div>
           
@@ -57,7 +58,7 @@ SQLution - Klassendiagramm
                 <h5><i class="fas fa-download"></i><span>Export / Import</span></h5>
                 <ul>
                   <li>Download: Du kannst dein aktuelles Klassendiagramm als JSON (kann man anschließend wieder hochladen, eignet sich z.B. gut für Backups), SVG (Vektorgrafik, kann unbegrenzt vergrößert werden ohne zu verpixeln), PNG (normales Bild) oder PDF herunterladen.</li>
-                  <li>Upload: Lade ein bestehendes Diagramm als JSON in den Editor. Auch Diagramme aus älteren Apollon-Versionen werden automatisch umgewandelt.</li>
+                  <li>Upload: Lade ein Diagramm als JSON in den Editor (Datei auswählen oder in den gestrichelten Kasten ziehen). Das aktuelle Diagramm im Editor wird dabei ersetzt, die Datenbank bleibt unverändert. Auch Diagramme aus älteren Apollon-Versionen werden automatisch umgewandelt.</li>
                 </ul>
               </div>
             </div>
@@ -97,9 +98,9 @@ SQLution - Klassendiagramm
             <h5><i class="fas fa-lightbulb"></i><span>Diagramm Editor</span></h5>
             <ul>
               <li>Achte darauf, bei deinem Diagramm alle bekannten Format-Regeln einzuhalten (z.B. Primärschlüssel als erstes, Beziehungen korrekt beschriften, ...), ansonsten kann es nicht in eine Datenbank übersetzt werden!</li>
+              <li>Nach dem Laden als Datenbank kommst du zur Übersicht. Prüfe dort, ob Fehler automatisch korrigiert wurden.</li>
               <li>Manchmal gibt es Grafik-Bugs, besonders bei Beziehungen auf dem iPad. Grundsätzlich gilt: Solange die Daten korrekt sind, ist alles in Ordnung.</li>
               <li>Mit dem Datentyp 'auto' kannst du Primärschlüssel anlegen, die automatisch hochgezählt werden (das ist in den meisten Fällen empfohlen).</li>
-              <li></li>
             </ul>
           </div>
           <main id="root" data-apollon-sqlution style="height: 100%;"></main>

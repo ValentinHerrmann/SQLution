@@ -123,7 +123,9 @@ async function runSqlFromEditor() {
         if (resp.ok) {
             sql = await resp.text();    
         } else {
-        console.error(`Error resolving subqueries: `, resp.status);
+            console.error(`Error resolving subqueries: `, resp.status);
+            document.getElementById('sql-results').innerHTML = `<div style="padding:8px;color:var(--text-danger);">${escapeHtml(await resp.text())}</div>`;
+            return;
         }
     } catch (e) {
         console.error(`Error resolving subqueries:`, e);

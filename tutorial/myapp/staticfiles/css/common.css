@@ -43,6 +43,8 @@
   border-radius: 8px;
   box-shadow: 0 6px 20px rgba(0,0,0,0.22);
   padding: 12px;
+  max-height: calc(100vh - 160px);
+  overflow-y: auto;
   z-index: 30;
 }
 
@@ -69,9 +71,10 @@
 
 /* Close button for help overlay */
 .help-overlay-close {
-  position: absolute;
-  top: 6px;
-  right: 8px;
+  position: sticky;
+  top: 0;
+  float: right;
+  margin: -6px -4px 0 8px;
   border: none;
   background: transparent;
   color: var(--text-primary);

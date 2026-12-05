@@ -71,9 +71,9 @@ def user_functions_execute(request):
             try:
 
                 sql = resolve_subqueries(sql, request.user.username)  # Resolve subqueries before extracting inputs and dropdowns
-            except RecursionError as e:
-                print(f"RecursionError in resolve_subqueries: {e}")
-                return HttpResponse("Error: Maximum subquery nesting depth reached. Possible circular reference detected.", status=400)
+            except (RecursionError, FileNotFoundError) as e:
+                print(f"{type(e).__name__} in resolve_subqueries: {e}")
+                return render_user_fun_exec(request, escape(sql).replace("\n", "<br>"), [], sqlfile, [], subquery_error_message(e), [], [])
 
             inputs = find_inputs(sql)
 

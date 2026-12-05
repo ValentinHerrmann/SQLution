@@ -3,14 +3,31 @@
 SQLution - Nutzerfunktionen
 {% endblock %}
 {% block content %}
-<br/>
+<div class="position-relative pl-5 mt-3">
+  <button id="user-functions-help-btn" class="help-button" data-help-overlay="#user-functions-help-overlay" aria-label="Kurzanleitung" title="Kurzanleitung">
+    <i class="fas fa-question"></i>
+  </button>
+
+  <div id="user-functions-help-overlay" class="help-overlay" hidden>
+    <button id="user-functions-help-close" class="help-overlay-close" aria-label="Overlay schließen">×</button>
+    <h5><i class="fas fa-lightbulb"></i><span>Nutzerfunktionen</span></h5>
+    <ul>
+      <li>Klicke auf einen Button, um die SQL-Abfrage auszuführen. Als Nutzer siehst du nur die für dich freigegebenen Abfragen, als Admin alle gespeicherten.</li>
+      <li>Hat die Abfrage Eingabefelder oder Dropdown-Menüs, füllst du sie aus und klickst auf „Ausführen“.</li>
+      <li>Abfragen mit gleicher Überschrift gehören zu einer Kategorie. Auf dem Button steht nur der Name der Abfrage.</li>
+      <li>Das Ergebnis kannst du als PDF exportieren.</li>
+    </ul>
+  </div>
+
+  <h2>Nutzerfunktionen</h2>
+</div>
 
 <ul>
   {% for category, files in data.items %}
     <h4>{{ category }}</h4>
     <div class="margin-bottom-lg">
       {% for file in files %}
-        <a href="{% url 'user_functions_execute' %}?file={{ file.file }}" class="btn btn-primary margin-sm" style="margin-left: 0;">{{ file.name }}</a>
+        <a href="{% url 'user_functions_execute' %}?file={{ file.file|urlencode }}" class="btn btn-primary margin-sm" style="margin-left: 0;">{{ file.name }}</a>
       {% endfor %}
     </div>
   {% endfor %}

@@ -6,6 +6,7 @@ from myapp.utils.decorators import *
 from myapp.models import *
 from myapp.utils.directories import fullpath
 from myapp.utils import query_access
+from myapp.utils.sql_templates import build_templates
 from myapp.views.helpers import *
 from myapp.utils.sqlite_connector import * 
 
@@ -136,6 +137,7 @@ def sql_ide(request):
         'user_url': f'/user_databases/{request.user.username}.sqlite',
         'user_name': request.user.username,
         'tablescheme': tablescheme,
+        'vorlagen': build_templates(get_template_schema(request.user.username)),
         'sql_files': sql
     }
     return render(request, 'sql_ide.html', pars)
