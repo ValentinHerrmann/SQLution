@@ -314,6 +314,9 @@ async function loadDbToEditor() {
   void loadDBJsonFromServer()
 }
 
+const DIAGRAM_LOAD_FAILED_MESSAGE =
+  "Das Klassendiagramm konnte nicht vom Server geladen werden. Bitte lade die Seite neu."
+
 // Fetch a saved diagram. Returns null (after an info alert) if none is saved yet (404);
 // throws on other errors so the caller's warning alert covers real failures.
 async function fetchDiagramJson(url, missingMessage) {
@@ -358,7 +361,7 @@ async function loadDBJsonFromServer() {
     })
     .catch(function () {
       void showAlertDialog(
-        "Es konnte kein bestehendes Klassendiagramm vom Server geladen werden. Wenn du noch nie ein Klassendiagramm als Datenbank importiert hast, ist das normal. Ansonsten kannst du die Seite neu laden, dann erscheint dein Diagramm automatisch.",
+        DIAGRAM_LOAD_FAILED_MESSAGE,
         "fas fa-exclamation-triangle",
         "var(--accent-warning)"
       )
@@ -391,7 +394,7 @@ async function loadEditorJsonFromServer(manuallyTriggered) {
     })
     .catch(function () {
       void showAlertDialog(
-        "Es konnte kein bestehendes Klassendiagramm vom Server geladen werden. Wenn du noch nie ein Klassendiagramm als Datenbank importiert hast, ist das normal. Ansonsten kannst du die Seite neu laden, dann erscheint dein Diagramm automatisch.",
+        DIAGRAM_LOAD_FAILED_MESSAGE,
         "fas fa-exclamation-triangle",
         "var(--accent-warning)"
       )

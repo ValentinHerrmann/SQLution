@@ -708,6 +708,22 @@ class TestApiEditorDiagramJson:
         assert response.status_code == 404
         assert b"Kein Diagramm gespeichert" in response.content
 
+    @patch('myapp.views.api.sqllock_release')
+    @patch('myapp.utils.directories.sqllock_get')
+    @patch('myapp.views.api.get_user_directory')
+    @patch('myapp.views.api.api_utils.save_diagram_json')
+    def test_api_editor_diagram_json_post_missing_dir_returns_500(self, mock_save, mock_get_dir, mock_lock, mock_unlock, mock_user):
+        """Test that a FileNotFoundError while saving stays a server error (not 404)."""
+        mock_get_dir.return_value = '/tmp/testuser_admin'
+        mock_save.side_effect = FileNotFoundError()
+
+        request = RequestFactory().post('/api/diagram/editor', data=b'{}', content_type='application/json')
+        request.user = mock_user
+
+        response = api.api_editor_diagram_json(request)
+
+        assert response.status_code == 500
+
 
 class TestGetSystemData:
     """Tests for get_system_data view (system monitoring)."""
