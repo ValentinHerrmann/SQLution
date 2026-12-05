@@ -9,6 +9,8 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from myapp.utils.linkify import linkify_reportlab
+
 
 def _cell_font_size(column_count):
     """Shrink the font for wide tables so they still fit on portrait A4."""
@@ -40,12 +42,12 @@ def build_result_pdf(title, columns, rows):
     cell_style = ParagraphStyle('cell', parent=styles['Normal'], fontSize=font_size, leading=font_size * 1.2)
     header_style = ParagraphStyle('header', parent=cell_style, fontName='Helvetica-Bold')
 
-    def para(value, style):
+    def header_para(value):
         text = '' if value is None else str(value)
-        return Paragraph(escape(text).replace('\n', '<br/>'), style)
+        return Paragraph(escape(text).replace('\n', '<br/>'), header_style)
 
-    data = [[para(col, header_style) for col in columns]]
-    data += [[para(cell, cell_style) for cell in row] for row in rows]
+    data = [[header_para(col) for col in columns]]
+    data += [[Paragraph(linkify_reportlab(cell), cell_style) for cell in row] for row in rows]
 
     col_width = doc.width / max(len(columns), 1)
     table = Table(data, colWidths=[col_width] * len(columns), repeatRows=1)

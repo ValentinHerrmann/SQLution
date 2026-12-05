@@ -103,3 +103,12 @@ class TestUserFunctionsExportView:
         with patch.object(user_functions, 'render', return_value='html') as mock_render:
             assert user_functions.user_functions_execute(request) == 'html'
         mock_render.assert_called_once()
+
+
+class TestBuildResultPdfLinks:
+
+    def test_cells_with_urls_and_emails_build_a_pdf(self):
+        rows = [('https://example.com/?a=1&b=2', 'Mail an a@b.de, siehe www.example.org.'), ('<b>', None)]
+        pdf = build_result_pdf('Links', ['url', 'text'], rows)
+        assert pdf.startswith(b'%PDF')
+        assert b'https://example.com/?a=1&b=2' in pdf
