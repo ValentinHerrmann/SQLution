@@ -17,7 +17,7 @@ SQLution - SQL IDE
             <li class="sql-file-list-info">Lade Dateien…</li>
         </ul>
     </aside>
-    <div id="sidebar-splitter" class="sql-splitter sql-splitter-vertical" role="separator" aria-orientation="vertical" aria-label="Breite der Dateiliste ändern" tabindex="0"></div>
+    <button type="button" id="sidebar-splitter" class="sql-splitter sql-splitter-vertical" aria-label="Breite der Dateiliste ändern"></button>
     <section id="ide-main" class="sql-main">
         <div class="sql-tabbar">
             <button type="button" id="toggle-files-btn" class="btn btn-outline-secondary btn-sm sql-toggle-files" aria-expanded="false" aria-controls="file-explorer"><i class="fas fa-folder" aria-hidden="true"></i> Dateien</button>
@@ -32,7 +32,7 @@ SQLution - SQL IDE
                 {% include 'sql_tutorial.html' %}
             </div>
         </div>
-        <div id="panes-splitter" class="sql-splitter sql-splitter-horizontal sql-splitter-panes" role="separator" aria-orientation="horizontal" aria-label="Höhe der Hilfen ändern" tabindex="0"><span class="sql-splitter-label" aria-hidden="true">Ziehen oder Tab klicken zum Aufklappen</span></div>
+        <button type="button" id="panes-splitter" class="sql-splitter sql-splitter-horizontal sql-splitter-panes" aria-label="Höhe der Hilfen ändern"><span class="sql-splitter-label" aria-hidden="true">Ziehen oder Tab klicken zum Aufklappen</span></button>
         <div id="editor-results" class="sql-editor-results">
             <div class="sql-editor">
                 <div id="editor" data-user="{{ user_name }}" class="sql-ace"></div>
@@ -42,9 +42,9 @@ SQLution - SQL IDE
                     <button type="button" id="save-sql-btn" class="btn btn-outline-secondary btn-sm sql-icon-btn" title="Speichern (Strg+S)" aria-label="Speichern (Strg+S)"><i class="fas fa-save" aria-hidden="true"></i></button>
                 </div>
             </div>
-            <div id="editor-splitter" class="sql-splitter sql-splitter-horizontal" role="separator" aria-orientation="horizontal" aria-label="Höhe von Editor und Ergebnis ändern" tabindex="0"></div>
+            <button type="button" id="editor-splitter" class="sql-splitter sql-splitter-horizontal" aria-label="Höhe von Editor und Ergebnis ändern"></button>
             <div class="sql-results-card">
-                <div id="sql-success" class="sql-status" role="status" style="display:none;"></div>
+                <output id="sql-success" class="sql-status" style="display:none;"></output>
                 <!-- Container for AJAX-run results -->
                 <div id="sql-results" class="sql-results"></div>
             </div>

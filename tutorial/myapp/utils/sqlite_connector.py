@@ -6,6 +6,7 @@ from datetime import datetime
 from myapp.utils.directories import get_user_directory
 import re
 from html import escape
+from django.utils.safestring import mark_safe
 
 
 DB_FILE = "datenbank.db"
@@ -179,7 +180,8 @@ def convert_sqlite_master_to_html(db_path):
         html_line = generate_html_table(name, cols, pks, fks)
         html_lines.append(html_line)
 
-    return "<br>\n".join(html_lines)
+    # table, column and type names are escaped in generate_html_table
+    return mark_safe("<br>\n".join(html_lines))
 
 
 NUMERIC_TYPE_PARTS = ('INT', 'REAL', 'FLOA', 'DOUB', 'NUM', 'DEC', 'BOOL')

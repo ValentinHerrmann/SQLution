@@ -241,7 +241,7 @@ function saveSetting(key, value) {
 
 /**
  * Makes a separator draggable and usable with the arrow keys
- * @param {HTMLElement} splitter - Element with role="separator"
+ * @param {HTMLElement} splitter - The splitter button
  * @param {Object} opts - min, max(), get(), set(px), save(px), fromPointer(event), keys [smaller, bigger],
  *   optional collapseBelow (smaller values are applied as 0)
  * @returns {Function} Applies a size (clamped, not saved), e.g. a stored one
@@ -255,9 +255,6 @@ function initSplitter(splitter, opts) {
         const size = collapsed ? 0 : Math.min(Math.max(value, opts.min), max);
         opts.set(size);
         current = size;
-        splitter.setAttribute('aria-valuemin', opts.collapseBelow === undefined ? opts.min : 0);
-        splitter.setAttribute('aria-valuemax', Math.round(max));
-        splitter.setAttribute('aria-valuenow', Math.round(size));
         if (persist) opts.save(size);
         globalThis.sqlAceEditor?.resize();
     };
