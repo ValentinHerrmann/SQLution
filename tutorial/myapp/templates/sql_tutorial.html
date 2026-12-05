@@ -11,6 +11,21 @@
                 <p style="color: var(--text-secondary);">{{ tablescheme|safe }}</p>
             </div>
         </details>
+        <details class="single-details" style="width: 100%;">
+            <summary class="collapsible-summary" onclick="toggleIcon(this)">
+                <b style="font-size: 1.2em;"><i class="far fa-caret-square-right details-icon"></i> Vorlagen (aufklappen/zuklappen)</b>
+            </summary>
+            <div style="color: var(--text-secondary);">
+                {% if vorlagen_schema %}
+                <label for="vorlagen-table">Tabelle:</label>
+                <select id="vorlagen-table" class="form-control form-control-sm" style="width: auto; display: inline-block;"></select>
+                <span style="margin-left: 8px;">Ein Klick fügt die Vorlage an der Cursor-Position im Editor ein.</span>
+                <div id="vorlagen-buttons" style="margin-top: 6px;"></div>
+                {% else %}
+                <p>Noch keine Tabellen vorhanden – sobald du im Klassendiagramm Tabellen angelegt hast, findest du hier Vorlagen für SELECT, INSERT, UPDATE und DELETE.</p>
+                {% endif %}
+            </div>
+        </details>
         <details style="width: 100%;">
             <summary class="collapsible-summary" onclick="toggleIcon(this)">
                 <b style="font-size: 1.2em;"><i class="far fa-caret-square-right details-icon"></i> Tutorial (aufklappen/zuklappen)</b>
@@ -74,6 +89,8 @@
                             <i style="color: var(--text-secondary);">SELECT * FROM Schueler WHERE vorname="{Name}"</i> 
                             <br> ➔ Nutzer gibt Max ein 
                             <br> ➔ <i style="color: var(--text-secondary);">SELECT * FROM Schueler WHERE vorname="Max"</i> wird ausgeführt
+                            <br><br>
+                            Fertige Vorlagen mit Variablen und Dropdowns für SELECT, INSERT, UPDATE und DELETE findest du oben unter <i>„Vorlagen“</i>.
                         </div>
                         <img src="{% static 'img/Variable_Example.png' %}" alt="Eingabefeld für eine Variable in den Nutzerfunktionen" style="max-width: 230px; height: auto; border: 1px solid #ccc; border-radius: 6px; box-shadow: 1px 1px 6px #eee;">
                     </div>

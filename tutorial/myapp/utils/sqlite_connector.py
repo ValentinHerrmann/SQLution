@@ -182,6 +182,64 @@ def convert_sqlite_master_to_html(db_path):
     return "<br>\n".join(html_lines)
 
 
+NUMERIC_TYPE_PARTS = ('INT', 'REAL', 'FLOA', 'DOUB', 'NUM', 'DEC', 'BOOL')
+
+
+def is_numeric_type(col_type:str):
+    """True for column types whose values are written without quotes in SQL."""
+    return any(part in col_type.upper() for part in NUMERIC_TYPE_PARTS)
+
+
+def quote_identifier(name:str):
+    return '"' + name.replace('"', '""') + '"'
+
+
+def build_template_columns(cursor, table:str, foreign_keys:dict):
+    """Columns of one table (from PRAGMA table_info) for the SQL templates in the IDE."""
+    infos = cursor.execute(f"PRAGMA table_info({quote_identifier(table)})").fetchall()
+    pk_count = sum(1 for info in infos if info[5] > 0)
+    columns = []
+    for _, name, col_type, _, _, pk in infos:
+        columns.append({
+            'name': name,
+            'type': col_type,
+            'numeric': is_numeric_type(col_type),
+            'pk': pk > 0,
+            # a single INTEGER primary key is filled by SQLite itself (AUTOINCREMENT or rowid)
+            'auto': pk > 0 and pk_count == 1 and col_type.upper() == 'INTEGER',
+            'fk': foreign_keys.get(name),
+        })
+    return columns
+
+
+def get_foreign_keys(cursor, table:str):
+    """Maps column -> {'table': referenced table, 'column': referenced column or None}."""
+    rows = cursor.execute(f"PRAGMA foreign_key_list({quote_identifier(table)})").fetchall()
+    return {row[3]: {'table': row[2], 'column': row[4]} for row in rows}
+
+
+def fill_foreign_key_targets(tables:list):
+    """FOREIGN KEY ... REFERENCES Table without a column points to the primary key of that table."""
+    by_name = {table['name']: table for table in tables}
+    for table in tables:
+        for column in table['columns']:
+            fk = column['fk']
+            if fk and fk['column'] is None:
+                target = by_name.get(fk['table'])
+                pks = [col['name'] for col in target['columns'] if col['pk']] if target else []
+                fk['column'] = pks[0] if pks else column['name']
+
+
+def get_template_schema(username:str):
+    """JSON-serializable schema [{'name', 'columns': [{'name', 'type', 'numeric', 'pk', 'auto', 'fk'}]}] for the SQL templates."""
+    with sqlite3.connect(get_db_name(username)) as con:
+        cur = con.cursor()
+        names = [row[0] for row in cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND NOT name LIKE 'sqlite_%'").fetchall()]
+        tables = [{'name': name, 'columns': build_template_columns(cur, name, get_foreign_keys(cur, name))} for name in names]
+    fill_foreign_key_targets(tables)
+    return tables
+
+
     dbname = get_db_name(username)
     if dbname is None:
         #print("No database name provided.")

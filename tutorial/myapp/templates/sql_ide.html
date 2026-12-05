@@ -12,6 +12,7 @@ SQLution - SQL IDE
 <div class="main-flex-container">
     <div class="top-bar" style="display: flex; align-items: center; justify-content: space-between; gap: 1rem;">
         {% include 'sql_tutorial.html' %}
+        {{ vorlagen_schema|json_script:"vorlagen-schema" }}
         <div class="flex-col margin-sm" style="align-items: flex-start; justify-content: flex-start; height: 100%;">
             
         </div>
@@ -42,6 +43,7 @@ SQLution - SQL IDE
             <script src="{% static 'ace-min-noconflict/ext-language_tools.js' %}"></script>
             <script src="{% static 'js/file_list.js' %}?v={{ static_version }}"></script>
             <script src="{% static 'js/sql_ide.js' %}?v={{ static_version }}"></script>
+            <script src="{% static 'js/sql_templates.js' %}?v={{ static_version }}"></script>
         </div>
         <!-- Container for AJAX-run results -->
         <div id="sql-results" class="card-container" style="background-color: var(--bg-secondary); margin-top: 10px; border-radius: 6px; padding: 0px"></div>

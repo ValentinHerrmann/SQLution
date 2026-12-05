@@ -136,6 +136,7 @@ def sql_ide(request):
         'user_url': f'/user_databases/{request.user.username}.sqlite',
         'user_name': request.user.username,
         'tablescheme': tablescheme,
+        'vorlagen_schema': get_template_schema(request.user.username),
         'sql_files': sql
     }
     return render(request, 'sql_ide.html', pars)

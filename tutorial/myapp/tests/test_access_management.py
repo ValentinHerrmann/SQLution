@@ -7,6 +7,7 @@ It reuses the fixtures and helpers of test_account_management.py.
 import io
 import json
 import os
+import sqlite3
 import zipfile
 from datetime import timedelta
 
@@ -546,6 +547,24 @@ def test_sql_ide_links_versioned_static_files(student):
     response = client_for(student).get('/sql_ide/')
     assert response.status_code == 200
     assert 'file_list.js?v=' in response.content.decode()
+
+
+def test_sql_ide_contains_template_schema(student):
+    directory = project_dir(student)
+    os.makedirs(directory, exist_ok=True)
+    with sqlite3.connect(os.path.join(directory, 'datenbank.db')) as con:
+        con.execute('CREATE TABLE Lehrer(id INTEGER PRIMARY KEY, name TEXT)')
+    content = client_for(student).get('/sql_ide/').content.decode()
+    assert '<script id="vorlagen-schema" type="application/json">' in content
+    assert '"name": "Lehrer"' in content
+    assert 'sql_templates.js?v=' in content
+    assert 'vorlagen-table' in content
+
+
+def test_sql_ide_without_tables_shows_hint(student):
+    content = client_for(student).get('/sql_ide/').content.decode()
+    assert 'Noch keine Tabellen vorhanden' in content
+    assert 'id="vorlagen-table"' not in content
 
 
 # --------------------------------------------------------------------------------------

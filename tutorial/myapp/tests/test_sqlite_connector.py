@@ -514,3 +514,45 @@ class TestSplitStatements(unittest.TestCase):
                 sqlite_connector.runSql("CREATE TABLE t (a TEXT); INSERT INTO t VALUES ('a;b')", 'u')
                 cur = sqlite_connector.runSql('SELECT a FROM t', 'u')
                 self.assertEqual(cur.fetchall(), [('a;b',)])
+
+
+class TestGetTemplateSchema(unittest.TestCase):
+    def schema_of(self, ddl):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with sqlite3.connect(os.path.join(tmpdir, 'datenbank.db')) as conn:
+                conn.executescript(ddl)
+            with patch('myapp.utils.sqlite_connector.get_user_directory', return_value=tmpdir):
+                tables = sqlite_connector.get_template_schema('testuser')
+        return {table['name']: {col['name']: col for col in table['columns']} for table in tables}
+
+    def test_types_pk_auto_and_foreign_keys(self):
+        schema = self.schema_of('''
+            CREATE TABLE Schule(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, plaetze REAL);
+            CREATE TABLE Lehrer(id INTEGER PRIMARY KEY, kuerzel TEXT, schule INTEGER REFERENCES Schule(id));
+        ''')
+        assert list(schema) == ['Schule', 'Lehrer']
+        assert schema['Schule']['id'] | {'fk': None} == {'name': 'id', 'type': 'INTEGER', 'numeric': True, 'pk': True, 'auto': True, 'fk': None}
+        assert schema['Schule']['name']['numeric'] is False
+        assert schema['Schule']['plaetze']['numeric'] is True
+        assert schema['Lehrer']['kuerzel']['pk'] is False
+        assert schema['Lehrer']['schule']['fk'] == {'table': 'Schule', 'column': 'id'}
+
+    def test_text_primary_key_and_composite_key_are_not_auto(self):
+        schema = self.schema_of('''
+            CREATE TABLE Kurs(kuerzel TEXT PRIMARY KEY, titel TEXT);
+            CREATE TABLE Belegung(a INTEGER, b INTEGER, PRIMARY KEY (a, b));
+        ''')
+        assert schema['Kurs']['kuerzel']['pk'] is True
+        assert schema['Kurs']['kuerzel']['auto'] is False
+        assert schema['Belegung']['a']['pk'] is True
+        assert schema['Belegung']['a']['auto'] is False
+
+    def test_foreign_key_without_column_points_to_primary_key(self):
+        schema = self.schema_of('''
+            CREATE TABLE Schule(nr INTEGER PRIMARY KEY, name TEXT);
+            CREATE TABLE Lehrer(id INTEGER PRIMARY KEY, schule INTEGER, FOREIGN KEY("schule") REFERENCES "Schule");
+        ''')
+        assert schema['Lehrer']['schule']['fk'] == {'table': 'Schule', 'column': 'nr'}
+
+    def test_empty_database(self):
+        assert self.schema_of('') == {}
