@@ -224,16 +224,14 @@ async function deleteFile(f) {
             headers: fileList_headers()
         }
 
-        fetch(fileList_url(f), body)
-            .then((resp) => {
-                if (resp.ok) {
-                    // if deleted file was open, clear editor
-                    if (filenameOnLoad === f) fileList_clearEditor();
-                    loadFileList();
-                } else {
-                    showAlertDialog("Fehler beim Löschen der SQL Datei.", "fas fa-exclamation-triangle", "var(--accent-danger)");
-                }
-            });
+        const resp = await fetch(fileList_url(f), body);
+        if (resp.ok) {
+            // if deleted file was open, clear editor
+            if (filenameOnLoad === f) fileList_clearEditor();
+            await loadFileList();
+        } else {
+            showAlertDialog("Fehler beim Löschen der SQL Datei.", "fas fa-exclamation-triangle", "var(--accent-danger)");
+        }
     }
     catch (err) {
         console.error('Delete error', err);
