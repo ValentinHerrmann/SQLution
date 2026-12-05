@@ -1,4 +1,5 @@
 {% extends "base.html" %} 
+{% load extrafilters %}
 {% block title %}
 SQLution - Übersicht
 {% endblock %}
@@ -146,7 +147,7 @@ function toggleIcon(summary) {
             {% for row in mod.rows %}
                 <tr>
                     {% for cell in row %}
-                        <td style="border-color: var(--border-color); padding-left: 4px;">{{ cell }}</td>
+                        <td style="border-color: var(--border-color); padding-left: 4px;">{{ cell|linkify }}</td>
                     {% endfor %}
                 </tr>
             {% endfor %}

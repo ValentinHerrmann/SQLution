@@ -73,6 +73,46 @@ async function parseErrorResponse(resp) {
     return errorMsg;
 }
 
+const LINK_PATTERN = /(?:https?:\/\/|www\.)[^\s<>"']+|(?<![\w.+-])[\w.+-]+@[\w-]+\.[\w.-]+/gi;
+const LINK_TRAILING_PUNCTUATION = '.,;:!?)"\'>';
+
+function stripTrailingPunctuation(link) {
+    let end = link.length;
+    while (end > 0 && LINK_TRAILING_PUNCTUATION.includes(link[end - 1])) end--;
+    return link.slice(0, end);
+}
+
+function linkHref(link) {
+    const lower = link.toLowerCase();
+    if (lower.startsWith('http')) return link;
+    if (lower.startsWith('www.')) return 'https://' + link;
+    return 'mailto:' + link;
+}
+
+// Append text to an element; URLs, www. addresses and e-mail addresses become links (no innerHTML)
+function appendLinkified(element, text) {
+    let position = 0;
+    for (const match of text.matchAll(LINK_PATTERN)) {
+        const link = stripTrailingPunctuation(match[0]);
+        if (!link) continue;
+        if (match.index > position) {
+            element.appendChild(document.createTextNode(text.slice(position, match.index)));
+        }
+        const a = document.createElement('a');
+        a.href = linkHref(link);
+        if (!a.href.startsWith('mailto:')) {
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+        }
+        a.textContent = link;
+        element.appendChild(a);
+        position = match.index + link.length;
+    }
+    if (position < text.length) {
+        element.appendChild(document.createTextNode(text.slice(position)));
+    }
+}
+
 /**
  * Shows a message as a pill at the top of the results
  * @param {string} kind - 'success' or 'error'
@@ -118,7 +158,7 @@ function renderResultsTable(columns, rows, resultsContainer) {
             const td = document.createElement('td');
             td.style.borderColor = 'var(--border-color)';
             td.style.paddingLeft = '4px';
-            td.textContent = cell === null || cell === undefined ? '' : String(cell);
+            appendLinkified(td, cell === null || cell === undefined ? '' : String(cell));
             tr.appendChild(td);
         }
         tbody.appendChild(tr);
