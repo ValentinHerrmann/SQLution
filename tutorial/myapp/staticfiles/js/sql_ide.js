@@ -252,6 +252,9 @@ document.addEventListener('DOMContentLoaded', function () {
     const addBtn = document.getElementById('add-sql-btn');
     if (addBtn) addBtn.addEventListener('click', () => addSQLFileDialog());
 
+    const addFolderBtn = document.getElementById('add-folder-btn');
+    if (addFolderBtn) addFolderBtn.addEventListener('click', addFolderDialog);
+
     const runBtn = document.getElementById('run-sql-btn');
     if (runBtn) runBtn.addEventListener('click', runSqlFromEditor);
 
