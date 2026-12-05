@@ -11,7 +11,6 @@ from django.views.decorators.http import require_http_methods
 
 MSG_BUSY = "Server busy, please try again"
 NO_DIAGRAM_SAVED = "Kein Diagramm gespeichert."
-MSG_DROPDOWN_SQL_ERROR = "Fehler in der SQL-Abfrage eines Dropdowns. Führe die Abfrage in den eckigen Klammern einzeln aus, um die genaue Fehlermeldung zu sehen."
 
 
 def _read_diagram_response(user_dir: str, filename: str) -> HttpResponse:
@@ -205,8 +204,8 @@ def api_sql_placeholders(request) -> HttpResponse:
         sql = json.loads(request.body.decode('utf-8')).get('sql', '')
         return JsonResponse({'inputs': find_inputs(sql), 'dropdowns': load_dropdowns(sql, request.user.username)})
     except sqlite3.Error as e:
-        print(f"Dropdown SQL error in api_sql_placeholders: {e}")
-        return JsonResponse({'error': MSG_DROPDOWN_SQL_ERROR}, status=400)
+        # the SQL error of a dropdown is shown to the db-admin on purpose (like in /api/sql/run)
+        return JsonResponse({'error': str(e)}, status=400)
     except Exception as e:
         print(f"Error in api_sql_placeholders: {e}")
         return JsonResponse({'error': "Interner Fehler beim Lesen der Platzhalter."}, status=500)
