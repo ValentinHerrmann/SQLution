@@ -10,6 +10,7 @@ from django.contrib.auth.models import User
 
 import myapp.views.user_functions  # noqa: F401  (imported early, see test_access_management.py)
 from myapp.utils.directories import get_user_home_directory
+from myapp.views.api import MSG_DROPDOWN_SQL_ERROR
 from myapp.utils.placeholders import (
     find_dropdowns,
     fill_placeholders,
@@ -191,7 +192,16 @@ def test_api_placeholders_invalid_dropdown_sql_returns_400(project):
     student, _ = project
     response = client_for(student).post('/api/sql/placeholders', {'sql': 'SELECT {a}[SELECT * FROM missing]'}, content_type=JSON_TYPE)
     assert response.status_code == 400
-    assert response.json()['error']
+    error = response.json()['error']
+    assert error == MSG_DROPDOWN_SQL_ERROR
+    assert 'no such table' not in error
+
+
+def test_api_placeholders_invalid_json_returns_generic_500(project):
+    student, _ = project
+    response = client_for(student).post('/api/sql/placeholders', 'kein json', content_type=JSON_TYPE)
+    assert response.status_code == 500
+    assert response.json()['error'] == 'Interner Fehler beim Lesen der Platzhalter.'
 
 
 def test_api_run_sql_substitutes_values(project):

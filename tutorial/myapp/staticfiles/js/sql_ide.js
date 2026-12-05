@@ -11,6 +11,7 @@ function initAce() {
             enableBasicAutocompletion: true,
             enableSnippets: true,
             enableLiveAutocompletion: false,
+            wrap: true, // long lines wrap at the editor width (at spaces where possible)
         });
         globalThis.sqlAceEditor.setValue("");
 
