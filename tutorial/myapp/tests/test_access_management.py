@@ -58,7 +58,9 @@ def project_dir(admin):
 
 
 def write_query(directory, name, sql='SELECT 1'):
-    with open(os.path.join(directory, name + '.sql'), 'w', encoding='utf-8') as f:
+    path = os.path.join(directory, name + '.sql')
+    os.makedirs(os.path.dirname(path), exist_ok=True)  # 'Ordner/Name' needs its folder
+    with open(path, 'w', encoding='utf-8') as f:
         f.write(sql)
 
 
@@ -343,26 +345,26 @@ def test_save_access_matrix(student):
 
 
 def test_split_category():
-    assert qa.split_category('Kunden - Liste') == ('Kunden', 'Liste')
-    assert qa.split_category('Kunden - Liste - alt') == ('Kunden', 'Liste - alt')
-    assert qa.split_category('Liste') == (qa.DEFAULT_CATEGORY, 'Liste')
+    assert qa.split_category('Kunden/Liste') == ('Kunden', 'Liste')
+    assert qa.split_category('Kunden/Liste - alt') == ('Kunden', 'Liste - alt')
+    assert qa.split_category('Liste') == ('', 'Liste')
 
 
 def test_category_prefix_hidden_on_buttons_and_matrix(student):
     """The category is already the heading, the button and the matrix row only show the rest (issue #161)."""
     directory = project_dir(student)
-    write_query(directory, 'Kunden - Liste')
+    write_query(directory, 'Kunden - Liste')  # old name: converted to the folder 'Kunden'
     create_db_users(student, ['leser'])
     c = client_for(student)
 
     content = c.get('/user_functions/').content.decode()
     assert '<h4>Kunden</h4>' in content
     assert '>Liste</a>' in content
-    assert '?file=Kunden%20-%20Liste"' in content
+    assert '?file=Kunden/Liste"' in content
 
     content = c.get('/db_users/').content.decode()
     assert '<td>Liste</td>' in content
-    assert 'value="leser:Kunden - Liste"' in content
+    assert 'value="leser:Kunden/Liste"' in content
 
 
 def test_user_functions_respect_access(student):
@@ -628,6 +630,248 @@ def test_too_deep_included_query_returns_fixed_message(student):
 
 
 def test_query_link_is_url_encoded(student):
-    write_query(project_dir(student), 'Kunden & Lieferanten - Liste')
+    write_query(project_dir(student), 'Kunden & Lieferanten Liste')
     content = client_for(student).get('/user_functions/').content.decode()
-    assert '?file=Kunden%20%26%20Lieferanten%20-%20Liste"' in content
+    assert '?file=Kunden%20%26%20Lieferanten%20Liste"' in content
+
+
+# --------------------------------------------------------------------------------------
+# query_access: folders for categories
+# --------------------------------------------------------------------------------------
+
+def make_folder_project(tmp_path):
+    """A project with the marker (no conversion) and the folders 'Kunden' and 'Alt' ('Alt_deleted' is hidden)."""
+    directory = str(tmp_path / 'p')
+    for folder in ('Kunden', 'Alt', 'Alt_deleted', '.versteckt'):
+        os.makedirs(os.path.join(directory, folder))
+    open(os.path.join(directory, qa.FOLDERS_MARKER), 'w').close()
+    qa.save_access(directory, {})
+    return directory
+
+
+def test_list_folders_and_queries_are_sorted_and_skip_deleted(tmp_path):
+    directory = make_folder_project(tmp_path)
+    write_query(directory, 'Zebra')
+    write_query(directory, 'Anton')
+    write_query(directory, 'Kunden/Liste')
+    write_query(directory, 'Kunden/Adressen')
+    write_query(directory, 'Alt/X')
+    write_query(directory, 'Alt_deleted/Y')
+    assert qa.list_folders(directory) == ['Alt', 'Kunden']
+    assert qa.list_queries(directory) == ['Anton', 'Zebra', 'Alt/X', 'Kunden/Adressen', 'Kunden/Liste']
+    assert qa.list_folders(str(tmp_path / 'gibtsnicht')) == []
+
+
+@pytest.mark.parametrize('name', ['Liste', 'Kunden/Liste', 'Kunden - Liste', 'Kunden/Liste.v2'])
+def test_check_name_accepts(name):
+    assert qa.check_name(name) == name
+
+
+@pytest.mark.parametrize('name', ['a/b/c', '', '/Liste', 'Kunden/', 'a\\b', '.versteckt', 'Kunden/.x',
+                                  '.k/Liste', 'Alt_deleted/Liste', '../x'])
+def test_check_name_rejects(name):
+    with pytest.raises(ValueError):
+        qa.check_name(name)
+
+
+@pytest.mark.parametrize('name', ['', 'a/b', 'a\\b', '.a', '~a', 'Alt_deleted'])
+def test_check_folder_rejects(name):
+    with pytest.raises(ValueError):
+        qa.check_folder(name)
+
+
+def test_category_conversion(tmp_path):
+    directory = str(tmp_path / 'p')
+    os.makedirs(directory)
+    write_query(directory, 'Kat - A', 'SELECT 1')
+    write_query(directory, 'Gesamt', 'SELECT * FROM (<<Kat - A>>)')
+    qa.save_access(directory, {'Kat - A': ['leser'], 'Gesamt': qa.ALL})
+
+    assert qa.load_access(directory) == {'Kat/A': ['leser'], 'Gesamt': qa.ALL}
+
+    assert qa.list_queries(directory) == ['Gesamt', 'Kat/A']
+    assert read_file(directory, 'Kat/A.sql') == 'SELECT 1'
+    assert read_file(directory, 'Kat - A.sql_bak') == 'SELECT 1'
+    assert read_file(directory, 'Gesamt.sql') == 'SELECT * FROM (<<Kat/A>>)'
+    assert '<<Kat - A>>' in read_file(directory, 'Gesamt.sql_bak')
+    assert os.path.exists(os.path.join(directory, qa.FOLDERS_MARKER))
+
+
+def test_category_conversion_runs_once(tmp_path):
+    directory = str(tmp_path / 'p')
+    os.makedirs(directory)
+    write_query(directory, 'Kat - A')
+    qa.load_access(directory)
+    write_query(directory, 'X - Y')  # created after the conversion: a normal name now
+    qa.load_access(directory)
+    assert qa.list_queries(directory) == ['X - Y', 'Kat/A']
+
+
+def test_category_conversion_keeps_name_on_conflict(tmp_path):
+    directory = str(tmp_path / 'p')
+    os.makedirs(os.path.join(directory, 'Kat'))
+    write_query(directory, 'Kat/A', 'neu')
+    write_query(directory, 'Kat - A', 'alt')
+    write_query(directory, ' - B')  # invalid new name
+    qa.load_access(directory)
+    assert qa.list_queries(directory) == [' - B', 'Kat - A', 'Kat/A']
+    assert read_file(directory, 'Kat/A.sql') == 'neu'
+
+
+def test_category_conversion_leaves_broken_access_file_alone(tmp_path):
+    directory = str(tmp_path / 'p')
+    os.makedirs(directory)
+    write_query(directory, 'Kat - A')
+    with open(os.path.join(directory, qa.ACCESS_FILE), 'w') as f:
+        f.write('{kaputt')
+    assert qa.load_access(directory) == {}
+    assert os.path.exists(os.path.join(directory, 'Kat - A.sql'))
+    assert read_file(directory, qa.ACCESS_FILE) == '{kaputt'
+
+
+def test_rename_query_into_folder(tmp_path):
+    directory = make_folder_project(tmp_path)
+    write_query(directory, 'Alt', 'SELECT 1')
+    write_query(directory, 'Gesamt', 'SELECT * FROM (<<Alt>>)')
+    qa.save_access(directory, {'Alt': ['leser']})
+
+    qa.rename_query(directory, 'Alt.sql', 'Neu/Alt.sql')
+
+    assert qa.list_queries(directory) == ['Gesamt', 'Neu/Alt']
+    assert qa.load_access(directory) == {'Neu/Alt': ['leser']}
+    assert read_file(directory, 'Gesamt.sql') == 'SELECT * FROM (<<Neu/Alt>>)'
+    assert read_file(directory, 'Gesamt.sql_bak') == 'SELECT * FROM (<<Alt>>)'
+    with pytest.raises(ValueError):
+        qa.rename_query(directory, 'Gesamt', 'a/b/c')
+
+
+def test_create_folder(tmp_path):
+    directory = make_folder_project(tmp_path)
+    qa.create_folder(directory, 'Neu')
+    assert 'Neu' in qa.list_folders(directory)
+    with pytest.raises(FileExistsError):
+        qa.create_folder(directory, 'Neu')
+    with pytest.raises(ValueError):
+        qa.create_folder(directory, 'a/b')
+
+
+def test_rename_folder_moves_access_and_references(tmp_path):
+    directory = make_folder_project(tmp_path)
+    write_query(directory, 'Kunden/Liste', 'SELECT 1')
+    write_query(directory, 'Gesamt', 'SELECT * FROM (<<Kunden/Liste>>)')
+    qa.save_access(directory, {'Kunden/Liste': ['leser'], 'Gesamt': qa.ALL})
+
+    qa.rename_folder(directory, 'Kunden', 'Firmen')
+
+    assert qa.list_folders(directory) == ['Alt', 'Firmen']
+    assert qa.load_access(directory) == {'Firmen/Liste': ['leser'], 'Gesamt': qa.ALL}
+    assert read_file(directory, 'Gesamt.sql') == 'SELECT * FROM (<<Firmen/Liste>>)'
+    with pytest.raises(FileExistsError):
+        qa.rename_folder(directory, 'Firmen', 'Alt')
+    with pytest.raises(FileNotFoundError):
+        qa.rename_folder(directory, 'Gibtsnicht', 'X')
+    with pytest.raises(ValueError):
+        qa.rename_folder(directory, 'Firmen', 'a/b')
+
+
+def test_delete_folder_keeps_copy_and_drops_access(tmp_path):
+    directory = make_folder_project(tmp_path)
+    write_query(directory, 'Kunden/Liste', 'neu')
+    write_query(directory, 'Alt_deleted/Alte', 'alt')
+    write_query(directory, 'Preise')
+    qa.save_access(directory, {'Kunden/Liste': qa.ALL, 'Preise': qa.ALL})
+
+    qa.delete_folder(directory, 'Kunden')
+
+    assert qa.list_folders(directory) == ['Alt']
+    assert read_file(directory, 'Kunden_deleted/Liste.sql') == 'neu'
+    assert qa.load_access(directory) == {'Preise': qa.ALL}
+    with pytest.raises(FileNotFoundError):
+        qa.delete_folder(directory, 'Kunden')
+
+    qa.delete_folder(directory, 'Alt')  # replaces the older copy
+    assert not os.path.exists(os.path.join(directory, 'Alt_deleted', 'Alte.sql'))
+
+
+def test_upload_of_old_zip_with_categories_gets_converted(student):
+    directory = project_dir(student)
+    client_for(student).post('/upload_zip/', {'zip_file': make_zip({'Kat - A.sql': 'SELECT 1', 'B.sql': '<<Kat - A>>'})})
+    assert qa.list_queries(directory) == ['B', 'Kat/A']
+    assert read_file(directory, 'B.sql') == '<<Kat/A>>'
+    assert os.path.exists(os.path.join(directory, qa.FOLDERS_MARKER))
+
+
+def test_upload_of_zip_with_folders_is_copied_as_is(student):
+    directory = project_dir(student)
+    client_for(student).post('/upload_zip/', {'zip_file': make_zip({
+        'Kat/A.sql': 'SELECT 1', 'Kat - B.sql': 'SELECT 2', qa.FOLDERS_MARKER: '',
+        qa.ACCESS_FILE: json.dumps({'Kat/A': ['leser']})})})
+    assert qa.list_queries(directory) == ['Kat - B', 'Kat/A']
+    assert qa.load_access(directory)['Kat/A'] == ['leser']
+
+
+def test_upload_zip_keeps_overwritten_folder_query_as_bak(student):
+    directory = project_dir(student)
+    write_query(directory, 'Kat/A', 'alt')
+    open(os.path.join(directory, qa.FOLDERS_MARKER), 'w').close()
+    client_for(student).post('/upload_zip/', {'zip_file': make_zip({
+        'Kat/A.sql': 'neu', qa.FOLDERS_MARKER: '', qa.ACCESS_FILE: '{}'})})
+    assert read_file(directory, 'Kat/A.sql_bak') == 'alt'
+
+
+def json_request(client, method, url, body):
+    return getattr(client, method)(url, json.dumps(body), content_type='application/json')
+
+
+def test_sql_api_with_folder(student):
+    directory = project_dir(student)
+    c = client_for(student)
+    assert json_request(c, 'put', '/api/sql/folder', {'name': 'Ordner'}).status_code == 200
+    assert c.get('/api/sql/list').json() == {'files': [], 'folders': ['Ordner']}
+
+    assert json_request(c, 'put', '/api/sql/Ordner/X.sql', {'sql': 'SELECT 1'}).status_code == 200
+    assert read_file(directory, 'Ordner/X.sql') == 'SELECT 1'
+    assert c.get('/api/sql/Ordner/X.sql').content == b'SELECT 1'
+    assert c.get('/api/sql/list').json()['files'] == ['Ordner/X.sql']
+
+    assert c.delete('/api/sql/Ordner/X.sql').status_code == 200
+    assert read_file(directory, 'Ordner/X.sql_deleted') == 'SELECT 1'
+
+
+def test_sql_api_rejects_bad_names(student):
+    c = client_for(student)
+    assert json_request(c, 'put', '/api/sql/a/b/c.sql', {'sql': 'x'}).status_code == 400
+    assert c.get('/api/sql/a/b/c.sql').status_code == 400
+    assert json_request(c, 'post', '/api/sql/rename', {'old': 'A', 'new': 'a/b/c'}).status_code == 400
+    assert json_request(c, 'put', '/api/sql/folder', {'name': 'a/b'}).status_code == 400
+
+
+def test_sql_folder_api(student):
+    directory = project_dir(student)
+    write_query(directory, 'Alt/X')
+    open(os.path.join(directory, qa.FOLDERS_MARKER), 'w').close()
+    qa.save_access(directory, {'Alt/X': qa.ALL})
+    c = client_for(student)
+
+    assert json_request(c, 'put', '/api/sql/folder', {'name': 'Alt'}).status_code == 409
+    assert json_request(c, 'post', '/api/sql/folder', {'old': 'Gibtsnicht', 'new': 'N'}).status_code == 404
+    assert json_request(c, 'post', '/api/sql/folder', {'old': 'Alt', 'new': 'Neu'}).status_code == 200
+    assert qa.load_access(directory) == {'Neu/X': qa.ALL}
+    assert json_request(c, 'delete', '/api/sql/folder', {'name': 'Neu'}).status_code == 200
+    assert json_request(c, 'delete', '/api/sql/folder', {'name': 'Neu'}).status_code == 404
+    assert c.get('/api/sql/list').json() == {'files': [], 'folders': []}
+
+
+def test_db_user_sees_released_folder_query(student):
+    directory = project_dir(student)
+    write_query(directory, 'Ordner/X', 'SELECT 1 AS a')
+    write_query(directory, 'Ordner/Y', 'SELECT 2')
+    open(os.path.join(directory, qa.FOLDERS_MARKER), 'w').close()
+    qa.save_access(directory, {'Ordner/X': qa.ALL})
+    create_db_users(student, ['leser'])
+    c = client_for(User.objects.get(username='gruppe1_leser'))
+
+    content = c.get('/user_functions/').content.decode()
+    assert '?file=Ordner/X"' in content
+    assert 'Ordner/Y' not in content
+    assert c.get('/user_functions/execute/?file=Ordner/X').status_code == 200

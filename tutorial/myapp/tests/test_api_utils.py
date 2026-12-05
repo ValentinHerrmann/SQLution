@@ -191,6 +191,15 @@ class TestSqlFileOperations:
         
         assert result == ['alpha.sql', 'beta.sql', 'zebra.sql']
 
+    def test_list_sql_files_with_folder(self, temp_dir):
+        """Test that queries in folders are listed as 'Ordner/Name.sql' after the top-level ones."""
+        os.makedirs(os.path.join(temp_dir, 'Ordner'))
+        for f in ['zebra.sql', 'Ordner/alpha.sql']:
+            with open(os.path.join(temp_dir, f), 'w') as file:
+                file.write('SELECT 1;')
+
+        assert api_utils.list_sql_files(temp_dir) == ['zebra.sql', 'Ordner/alpha.sql']
+
 
 class TestSqlExecution:
     """Tests for SQL query execution."""

@@ -9,6 +9,9 @@ Keys are query names (file names without '.sql'), values are either ALL or a lis
 db-user short names (the part after '<base>_' in the username). Queries that are not
 listed are only visible to the db-admin. This replaces the old file-name convention
 ('leser_Bestellungen.sql' was only visible to '<base>_leser').
+
+Queries can be grouped in folders (one level): '<project>/Kunden/Liste.sql' has the name
+'Kunden/Liste'. Old projects used 'Kunden - Liste.sql'; they are converted once (FOLDERS_MARKER).
 """
 import json
 import os
@@ -24,7 +27,9 @@ ACCESS_FILE = '_zugriff.json'
 ALL = '*'
 SQL_EXT = '.sql'
 BACKUP_EXT = '.sql_bak'
-DEFAULT_CATEGORY = 'Allgemein'
+FOLDER_SEP = '/'
+DELETED_SUFFIX = '_deleted'  # a deleted folder is kept as '<name>_deleted'
+FOLDERS_MARKER = '_ordner'  # empty file: the project is already converted to folders
 
 
 @contextmanager
@@ -51,18 +56,52 @@ def query_name(filename: str) -> str:
 
 
 def split_category(name):
-    """'Kunden - Liste' -> ('Kunden', 'Liste'); 'Liste' -> ('Allgemein', 'Liste')."""
-    if ' - ' in name:
-        category, label = name.split(' - ', 1)
-        return category, label
-    return DEFAULT_CATEGORY, name
+    """'Kunden/Liste' -> ('Kunden', 'Liste'); 'Liste' -> ('', 'Liste')."""
+    category, _sep, label = name.rpartition(FOLDER_SEP)
+    return category, label
+
+
+def list_folders(directory) -> list:
+    """The folders of a project, sorted. Deleted folders ('<name>_deleted') are not listed."""
+    if not os.path.isdir(directory):
+        return []
+    return sorted(f for f in os.listdir(directory)
+                  if os.path.isdir(os.path.join(directory, f))
+                  and not f.endswith(DELETED_SUFFIX) and not f.startswith(('.', '~')))
+
+
+def _list_folder_queries(directory) -> list:
+    """The query names ('Bestellungen') in one folder, sorted."""
+    return sorted(query_name(f) for f in os.listdir(directory) if f.endswith(SQL_EXT))
 
 
 def list_queries(directory) -> list:
-    """All query names of a project, sorted. Does not convert old projects (see list_converted_queries)."""
+    """All query names of a project: first the top-level ones, then 'Ordner/Name' folder by folder, all sorted.
+    Does not convert old projects (see list_converted_queries)."""
     if not os.path.isdir(directory):
         return []
-    return sorted(query_name(f) for f in os.listdir(directory) if f.endswith(SQL_EXT))
+    names = _list_folder_queries(directory)
+    for folder in list_folders(directory):
+        names += [folder + FOLDER_SEP + n for n in _list_folder_queries(os.path.join(directory, folder))]
+    return names
+
+
+def check_folder(name):
+    """Raises ValueError if `name` cannot be a folder name."""
+    if not name or FOLDER_SEP in name or '\\' in name or name.startswith(('.', '~')) or name.endswith(DELETED_SUFFIX):
+        raise ValueError(f"Invalid folder name: {name!r}")
+    return name
+
+
+def check_name(name):
+    """Raises ValueError if `name` cannot be a query name: 'Liste' and 'Kunden/Liste' are fine."""
+    parts = name.split(FOLDER_SEP)
+    label = parts[-1]
+    if len(parts) > 2 or '\\' in name or not label or label.startswith('.'):
+        raise ValueError(f"Invalid query name: {name!r}")
+    if len(parts) == 2:
+        check_folder(parts[0])
+    return name
 
 
 # --------------------------------------------------------------------------------------
@@ -84,21 +123,33 @@ def _normalize(access) -> dict:
     return result
 
 
-def load_access(directory, lock_held=False) -> dict:
-    """The access settings of a project. Old projects are converted on first read (under the folder lock)."""
-    if not os.path.isdir(directory):
-        return {}
+def _read_access(directory):
+    """The access settings from the file; {} if there is none, None if it is broken."""
     path = os.path.join(directory, ACCESS_FILE)
     if not os.path.exists(path):
-        return convert_legacy_prefixes(directory, lock_held)
+        return {}
     try:
         with open(path, 'r', encoding='utf-8') as f:
             return _normalize(json.load(f))
     except (OSError, ValueError) as e:
-        # A broken file hides everything (safe default). It is not converted again,
-        # because that would rename the queries a second time.
         print(f"Reading {path} failed: {e}")
+        return None
+
+
+def load_access(directory, lock_held=False) -> dict:
+    """The access settings of a project. Old projects are converted on first read (under the folder lock)."""
+    if not os.path.isdir(directory):
         return {}
+    if not os.path.exists(os.path.join(directory, ACCESS_FILE)):
+        convert_legacy_prefixes(directory, lock_held)
+    # A broken file hides everything (safe default). It is not converted, because that would rename the queries a second time.
+    access = _read_access(directory)
+    if access is None:
+        return {}
+    if not os.path.exists(os.path.join(directory, FOLDERS_MARKER)):
+        convert_category_names(directory, lock_held)
+        return _read_access(directory) or {}
+    return access
 
 
 def save_access(directory, access) -> dict:
@@ -139,8 +190,8 @@ def visible_queries(directory, short_name) -> list:
 # --------------------------------------------------------------------------------------
 
 def rename_query(directory, old, new, lock_held=False):
-    """Rename a query file and move its access entry along."""
-    old, new = query_name(old), query_name(new)
+    """Rename a query file (it may move into another folder) and move its access entry and references along."""
+    old, new = query_name(old), check_name(query_name(new))
     src, dst = _query_path(directory, old), _query_path(directory, new)
     with _locked(directory, lock_held):
         if not os.path.exists(src):
@@ -148,9 +199,11 @@ def rename_query(directory, old, new, lock_held=False):
         if os.path.exists(dst):
             raise FileExistsError(new)
         access = load_access(directory, lock_held=True)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
         os.rename(src, dst)
         if old in access:
             access[new] = access.pop(old)
+        _rewrite_subquery_references(directory, {old: new}, set())
         save_access(directory, access)
 
 
@@ -160,6 +213,55 @@ def remove_query(directory, name, lock_held=False):
         access = load_access(directory, lock_held=True)
         if access.pop(query_name(name), None) is not None:
             save_access(directory, access)
+
+
+# --------------------------------------------------------------------------------------
+# Folders
+# --------------------------------------------------------------------------------------
+
+def create_folder(directory, name, lock_held=False):
+    """Create an (empty) folder for queries."""
+    check_folder(name)
+    with _locked(directory, lock_held):
+        path = fullpath(directory, name)
+        if os.path.exists(path):
+            raise FileExistsError(name)
+        os.makedirs(path)
+
+
+def rename_folder(directory, old, new, lock_held=False):
+    """Rename a folder. The access entries and references of its queries move along."""
+    check_folder(old)
+    check_folder(new)
+    with _locked(directory, lock_held):
+        if not os.path.isdir(fullpath(directory, old)):
+            raise FileNotFoundError(old)
+        if os.path.exists(fullpath(directory, new)):
+            raise FileExistsError(new)
+        access = load_access(directory, lock_held=True)
+        renames = {q: new + q[len(old):] for q in list_queries(directory) if q.startswith(old + FOLDER_SEP)}
+        os.rename(fullpath(directory, old), fullpath(directory, new))
+        for query, new_query in renames.items():
+            if query in access:
+                access[new_query] = access.pop(query)
+        _rewrite_subquery_references(directory, renames, set())
+        save_access(directory, access)
+
+
+def delete_folder(directory, name, lock_held=False):
+    """Delete a folder with its queries. A copy is kept as '<name>_deleted' (replacing an older one).
+    References to its queries stay, like after deleting a single query."""
+    check_folder(name)
+    path = fullpath(directory, name)
+    with _locked(directory, lock_held):
+        if not os.path.isdir(path):
+            raise FileNotFoundError(name)
+        access = load_access(directory, lock_held=True)
+        if os.path.exists(path + DELETED_SUFFIX):
+            shutil.rmtree(path + DELETED_SUFFIX)
+        os.rename(path, path + DELETED_SUFFIX)
+        access = {q: v for q, v in access.items() if not q.startswith(name + FOLDER_SEP)}
+        save_access(directory, access)
 
 
 # --------------------------------------------------------------------------------------
@@ -226,7 +328,7 @@ def convert_legacy_prefixes(directory, lock_held=False) -> dict:
     """
     with _locked(directory, lock_held):
         if os.path.exists(os.path.join(directory, ACCESS_FILE)):
-            return load_access(directory, lock_held=True)
+            return _read_access(directory) or {}
         access, renames = _plan_legacy_renames(list_queries(directory))
         backed_up = set()
         for old, new in renames.items():
@@ -236,6 +338,58 @@ def convert_legacy_prefixes(directory, lock_held=False) -> dict:
         if renames:
             _rewrite_subquery_references(directory, renames, backed_up)
         return save_access(directory, access)
+
+
+def _is_valid_name(name) -> bool:
+    """check_name as True/False."""
+    try:
+        check_name(name)
+    except ValueError:
+        return False
+    return True
+
+
+def _plan_category_renames(names):
+    """{'Kunden - Liste': 'Kunden/Liste'} for the top-level queries of the old convention.
+    A query whose new name is invalid or already taken keeps its old name."""
+    renames = {}
+    taken = set(names)
+    for name in names:
+        if FOLDER_SEP in name or ' - ' not in name:
+            continue
+        category, label = name.split(' - ', 1)
+        new = category + FOLDER_SEP + label
+        if new not in taken and _is_valid_name(new):
+            taken.add(new)
+            renames[name] = new
+    return renames
+
+
+def convert_category_names(directory, lock_held=False):
+    """Move 'Kategorie - Name.sql' into the folder 'Kategorie' (runs once per project, see FOLDERS_MARKER).
+
+    Every file is backed up as '<name>.sql_bak' before it is moved or changed. Runs under the folder lock;
+    after taking it, it checks again whether another request has converted the project meanwhile.
+    """
+    with _locked(directory, lock_held):
+        marker = os.path.join(directory, FOLDERS_MARKER)
+        access = _read_access(directory)
+        if os.path.exists(marker) or access is None:
+            return
+        renames = _plan_category_renames(list_queries(directory))
+        backed_up = set()
+        for old, new in renames.items():
+            _backup(directory, old, backed_up)
+            os.makedirs(os.path.dirname(_query_path(directory, new)), exist_ok=True)
+            os.rename(_query_path(directory, old), _query_path(directory, new))
+            backed_up.add(new)  # its content is already backed up under the old name
+            if old in access:
+                access[new] = access.pop(old)
+        if renames:
+            _rewrite_subquery_references(directory, renames, backed_up)
+        save_access(directory, access)
+        with open(marker, 'w', encoding='utf-8'):
+            pass  # an empty file is enough
 
 
 # --------------------------------------------------------------------------------------
@@ -259,7 +413,7 @@ def _safe_extract(zip_ref, target):
 def import_zip(directory, zip_file):
     """Import a project zip into `directory`, under the folder lock.
 
-    - The zip is extracted into a temp folder first. A zip without access file (old project)
+    - The zip is extracted into a temp folder first. A zip without access file or folder marker (old project)
       is converted there, so only its queries are renamed, never the existing ones.
     - An existing query that the zip overwrites with different content is saved as '<name>.sql_bak'
       (replacing an older backup).
@@ -273,6 +427,8 @@ def import_zip(directory, zip_file):
             _safe_extract(zip_ref, temp)
             if ACCESS_FILE not in zip_ref.namelist():
                 convert_legacy_prefixes(temp, lock_held=True)  # nobody else can see the temp folder
+            if FOLDERS_MARKER not in zip_ref.namelist():
+                convert_category_names(temp, lock_held=True)
             with _locked(directory):
                 _merge_import(temp, directory)
         finally:
