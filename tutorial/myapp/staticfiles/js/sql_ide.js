@@ -62,8 +62,14 @@ async function parseErrorResponse(resp) {
     return errorMsg;
 }
 
-const LINK_PATTERN = /https?:\/\/[^\s<>"']+|www\.[^\s<>"']+|(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+/gi;
-const LINK_TRAILING_PUNCTUATION = /[.,;:!?)]+$/;
+const LINK_PATTERN = /(?:https?:\/\/|www\.)[^\s<>"']+|(?<![\w.+-])[\w.+-]+@[\w-]+\.[\w.-]+/gi;
+const LINK_TRAILING_PUNCTUATION = '.,;:!?)"\'>';
+
+function stripTrailingPunctuation(link) {
+    let end = link.length;
+    while (end > 0 && LINK_TRAILING_PUNCTUATION.includes(link[end - 1])) end--;
+    return link.slice(0, end);
+}
 
 function linkHref(link) {
     const lower = link.toLowerCase();
@@ -76,7 +82,7 @@ function linkHref(link) {
 function appendLinkified(element, text) {
     let position = 0;
     for (const match of text.matchAll(LINK_PATTERN)) {
-        const link = match[0].replace(LINK_TRAILING_PUNCTUATION, '');
+        const link = stripTrailingPunctuation(match[0]);
         if (!link) continue;
         if (match.index > position) {
             element.appendChild(document.createTextNode(text.slice(position, match.index)));

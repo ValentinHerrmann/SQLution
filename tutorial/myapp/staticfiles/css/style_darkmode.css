@@ -514,6 +514,15 @@ body:not([data-theme]) .btn-inactive {
   color: #339af0;
 }
 
+/* Links in result tables (auto-linkified URLs) */
+[data-theme="dark"] td a {
+  color: var(--text-secondary);
+}
+
+[data-theme="dark"] td a:hover {
+  color: var(--text-tertiary);
+}
+
 /* Custom Classes */
 [data-theme="dark"] .bg-custom {
   background-color: var(--bg-secondary);

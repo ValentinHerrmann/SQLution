@@ -5,12 +5,11 @@ from django.utils.html import escape
 from django.utils.safestring import mark_safe
 
 LINK_PATTERN = re.compile(
-    r'https?://[^\s<>"\']+'
-    r'|www\.[^\s<>"\']+'
-    r'|(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+',
+    r'(?:https?://|www\.)[^\s<>"\']+'
+    r'|(?<![\w.+-])[\w.+-]+@[\w-]+\.[\w.-]+',
     re.IGNORECASE,
 )
-TRAILING_PUNCTUATION = '.,;:!?)'
+TRAILING_PUNCTUATION = '.,;:!?)"\'>'
 
 
 def _href(link):

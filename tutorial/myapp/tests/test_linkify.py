@@ -82,7 +82,7 @@ class TestTemplateFilter:
     def test_filter_returns_link(self):
         template = Template('{% load extrafilters %}{{ cell|linkify }}')
         html = template.render(Context({'cell': 'https://a.de <b>'}))
-        assert f'<a href="https://a.de" {BLANK_ATTRIBUTES}>https://a.de</a> &lt;b&gt;' == html
+        assert html == f'<a href="https://a.de" {BLANK_ATTRIBUTES}>https://a.de</a> &lt;b&gt;'
 
 
 class TestLinkifyReportlab:
