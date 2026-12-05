@@ -574,7 +574,7 @@ def test_sql_ide_shows_only_first_table_buttons(student):
         con.execute('CREATE TABLE Schule(id INTEGER PRIMARY KEY, name TEXT)')
     content = client_for(student).get('/sql_ide/').content.decode()
     assert content.count('data-vorlagen-table="') == 2
-    assert content.count(' hidden>') == 1
+    assert content.count('data-vorlagen-table="Lehrer" hidden') + content.count('data-vorlagen-table="Schule" hidden') == 1
 
 
 def test_sql_ide_without_tables_shows_hint(student):

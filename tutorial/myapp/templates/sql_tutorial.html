@@ -1,33 +1,22 @@
 
 {% load static %}
 
-<div style="width: 100%; display: flex; justify-content: center;">
-    <div style="width: 100%;">
-        <details class="single-details" style="width: 100%;">
-            <summary class="collapsible-summary" onclick="toggleIcon(this)">
-                <b style="font-size: 1.2em;"><i class="far fa-caret-square-right details-icon"></i> Tabellenschema (aufklappen/zuklappen)</b>
-            </summary>
-            <div>
-                <p style="color: var(--text-secondary);">{{ tablescheme|safe }}</p>
-            </div>
-        </details>
-        <details class="single-details" style="width: 100%;">
-            <summary class="collapsible-summary" onclick="toggleIcon(this)">
-                <b style="font-size: 1.2em;"><i class="far fa-caret-square-right details-icon"></i> Vorlagen (aufklappen/zuklappen)</b>
-            </summary>
-            <div style="color: var(--text-secondary);">
+<div id="pane-schema" class="sql-pane" role="tabpanel" aria-labelledby="tab-schema" hidden>
+    <p class="sql-pane-text">{{ tablescheme }}</p>
+</div>
+<div id="pane-vorlagen" class="sql-pane sql-pane-text" role="tabpanel" aria-labelledby="tab-vorlagen" hidden>
                 {% if vorlagen %}
                 <label for="vorlagen-table">Tabelle:</label>
-                <select id="vorlagen-table" class="form-control form-control-sm" style="width: auto; display: inline-block;">
+                <select id="vorlagen-table" class="form-control form-control-sm sql-vorlagen-select">
                     {% for table in vorlagen %}<option value="{{ table.name }}">{{ table.name }}</option>{% endfor %}
                 </select>
-                <span style="margin-left: 8px;">Ein Klick fügt die Vorlage an der Cursor-Position im Editor ein.</span>
-                <div id="vorlagen-buttons" style="margin-top: 6px;">
+                <span class="sql-vorlagen-info">Ein Klick fügt die Vorlage an der Cursor-Position im Editor ein.</span>
+                <div id="vorlagen-buttons" class="sql-vorlagen-buttons">
                     {% for table in vorlagen %}
                     <div data-vorlagen-table="{{ table.name }}"{% if not forloop.first %} hidden{% endif %}>
                         {% for group in table.groups %}
                         <div>
-                            <b style="display: inline-block; width: 5.5em;">{{ group.kind }}</b>{% for item in group.items %}<button type="button" class="btn btn-primary btn-sm" style="margin: 1px 2px;" data-sql="{{ item.sql }}" title="{{ item.sql }}">{{ item.label }}</button>{% endfor %}
+                            <b class="sql-vorlagen-kind">{{ group.kind }}</b>{% for item in group.items %}<button type="button" class="btn btn-primary btn-sm sql-vorlagen-btn" data-sql="{{ item.sql }}" title="{{ item.sql }}">{{ item.label }}</button>{% endfor %}
                         </div>
                         {% endfor %}
                     </div>
@@ -36,21 +25,22 @@
                 {% else %}
                 <p>Noch keine Tabellen vorhanden – sobald du im Klassendiagramm Tabellen angelegt hast, findest du hier Vorlagen für SELECT, INSERT, UPDATE und DELETE.</p>
                 {% endif %}
-            </div>
-        </details>
-        <details style="width: 100%;">
-            <summary class="collapsible-summary" onclick="toggleIcon(this)">
-                <b style="font-size: 1.2em;"><i class="far fa-caret-square-right details-icon"></i> Tutorial (aufklappen/zuklappen)</b>
-            </summary>
-
-            <details class="single-details" style="width: 100%;">
-                    <summary class="collapsible-summary" onclick="toggleIcon(this)">
-                        <i><i class="far fa-caret-square-right details-icon"></i> SQL-Abfrage für Nutzer speichern</i>
-                    </summary>
-                    <div style="display: flex; align-items: flex-start;">
-                        <div>
-                            <br>
-                            Mit dem <i>„+“</i> im Dateiexplorer legst du eine neue SQL-Abfrage an und gibst ihr einen Namen. 
+</div>
+<div id="pane-tutorial" class="sql-pane" role="tabpanel" aria-labelledby="tab-tutorial" hidden>
+    <div class="sql-tutorial">
+        <div class="sql-subtabs" role="tablist" aria-orientation="vertical" aria-label="Tutorial-Themen">
+            <button type="button" id="subtab-save" class="sql-tab sql-subtab" role="tab" aria-selected="true" aria-controls="topic-save">Abfrage speichern</button>
+            <button type="button" id="subtab-users" class="sql-tab sql-subtab" role="tab" aria-selected="false" aria-controls="topic-users">Mehrere Nutzer</button>
+            <button type="button" id="subtab-vars" class="sql-tab sql-subtab" role="tab" aria-selected="false" aria-controls="topic-vars">Variablen</button>
+            <button type="button" id="subtab-dropdown" class="sql-tab sql-subtab" role="tab" aria-selected="false" aria-controls="topic-dropdown">Dropdown Menü</button>
+            <button type="button" id="subtab-categories" class="sql-tab sql-subtab" role="tab" aria-selected="false" aria-controls="topic-categories">Kategorien</button>
+            <button type="button" id="subtab-include" class="sql-tab sql-subtab" role="tab" aria-selected="false" aria-controls="topic-include">Andere Abfrage einbinden</button>
+        </div>
+        <div class="sql-topics">
+        <section id="topic-save" class="sql-topic" role="tabpanel" aria-labelledby="subtab-save">
+            <div class="sql-topic-text">
+                <h4 class="sql-topic-title">SQL-Abfrage für Nutzer speichern</h4>
+                Mit dem <i>„+“</i> im Dateiexplorer legst du eine neue SQL-Abfrage an und gibst ihr einen Namen. 
                             Nutzer sehen sie unter <i>„Nutzerfunktionen“</i> mit genau diesem Namen,
                             sobald du sie unter <i>„Nutzer & Freigaben“</i> für sie freigegeben hast. Neue SQL-Abfragen sind zunächst für niemanden außer dir freigegeben.<br>
                             <b>Änderungen werden erst gespeichert, wenn du die Datei speicherst!</b> 
@@ -58,42 +48,43 @@
                             Wechselst du die Datei oder die Seite mit ungespeicherten Änderungen, wirst du gefragt, ob du speichern möchtest.
                             Wurde die Datei inzwischen von jemand anderem geändert (z.B. in einem anderen Browser-Tab), fragt dich die Seite vor dem Überschreiben.<br>
                             Der <i>Playground</i> dient nur zum Ausprobieren und kann nicht gespeichert werden.<br>
-                        </div>
-                        <img src="{% static 'img/NewQuery.png' %}" alt="Neue SQL-Abfrage im Dateiexplorer anlegen" style="max-width: 270px; height: auto; border: 1px solid #ccc; border-radius: 6px; box-shadow: 1px 1px 6px #eee;">
-                        <img src="{% static 'img/QueriesUser.png' %}" alt="Nutzerfunktionen mit den freigegebenen SQL-Abfragen" style="max-width: 230px; height: auto; border: 1px solid #ccc; border-radius: 6px; box-shadow: 1px 1px 6px #eee;">
-                    </div>
-                </details>
-
-                <details class="single-details" style="width: 100%;">
-                    <summary class="collapsible-summary" onclick="toggleIcon(this)">
-                        <i><i class="far fa-caret-square-right details-icon"></i> Mehrere Nutzer mit unterschiedlichen Rechten</i>
-                    </summary>
-                    <div style="display: flex; align-items: flex-start;">
-                        <div>
-                            Deine Datenbank hat einen Admin-Account (mit dem bist du gerade eingeloggt), um die Datenbank mit SQL-Abfragen zu erstellen.
-                            Unter <i>„Nutzer & Freigaben“</i> legst du dir selbst Nutzer-Accounts an. Diese können nichts an der Datenbank ändern,
-                            sondern nur die SQL-Abfragen ausführen, die du für sie freigegeben hast.
-                            <br><br>
-                            Das eignet sich zum Beispiel gut, wenn verschiedene Mitarbeiter:innen einer Firma auf unterschiedliche Daten zugreifen sollen.
-                            Beispielsweise die Finanzabteilung auf die Gehaltsdaten, die Personalabteilung auf die Adressdaten der Mitarbeiter:innen und den Schichtplan dürfen alle ansehen.
-                            <br><br>
-                            Heißt dein Projekt z.B. <i>'firma'</i> und du legst die Nutzer <i>'finanz'</i> und <i>'personal'</i> an, melden sie sich mit <i>'firma_finanz'</i> und <i>'firma_personal'</i> an.
-                            In der Tabelle <i>„Freigaben“</i> setzt du dann für jede SQL-Abfrage einen Haken bei den Nutzern, die sie sehen und ausführen dürfen:
-                            <i>'Gehälter'</i> nur bei <i>finanz</i>, <i>'Schichtplan'</i> bei <i>„Alle“</i>. <i>„Alle“</i> gilt auch für Nutzer, die du später anlegst.
-                            <br><br>
-                            Früher wurde das über den Namen der SQL-Abfrage gesteuert (z.B. <i>'finanz_Gehälter'</i>). Solche Abfragen wurden automatisch umbenannt und freigegeben;
-                            die alte Datei liegt als Sicherung mit der Endung <i>.sql_bak</i> im Projekt.
-                        </div>
-                    </div>
-                </details>
-                    
-                <details class="single-details" style="width: 100%;">
-                    <summary class="collapsible-summary" onclick="toggleIcon(this)">
-                        <i><i class="far fa-caret-square-right details-icon"></i> Variablen</i>
-                    </summary>
-                    <div style="display: flex; align-items: flex-start;">
-                        <div>
-                            <br>In gespeicherten SQL-Abfragen kannst du mit geschweiften Klammern <i>{Variablen}</i> verwenden. 
+            </div>
+            <div class="sql-topic-images">
+                <img src="{% static 'img/NewQuery.png' %}" alt="Neue SQL-Abfrage im Dateiexplorer anlegen" class="sql-topic-img">
+                <img src="{% static 'img/QueriesUser.png' %}" alt="Nutzerfunktionen mit den freigegebenen SQL-Abfragen" class="sql-topic-img">
+            </div>
+        </section>
+        <section id="topic-users" class="sql-topic" role="tabpanel" aria-labelledby="subtab-users" hidden>
+            <div class="sql-topic-text">
+                <h4 class="sql-topic-title">Mehrere Nutzer mit unterschiedlichen Rechten</h4>
+                Mit deinem Admin-Account erstellst du die Datenbank und die SQL-Abfragen.
+                Nutzer, die du unter <i>„Nutzer & Freigaben“</i> anlegst, können nichts ändern, sondern nur die SQL-Abfragen ausführen, die du für sie freigegeben hast.
+            </div>
+            <ol class="sql-steps">
+                <li class="sql-step">
+                    <b>1.</b> Nutzer anlegen: Bei Projekt <i>'firma'</i> melden sich <i>finanz</i> und <i>personal</i> als <i>'firma_finanz'</i> und <i>'firma_personal'</i> an.
+                    <figure class="sql-step-figure">
+                        <img src="{% static 'img/Users_Create.png' %}" alt="Nutzer anlegen mit den Namen finanz und personal" class="sql-topic-img">
+                    </figure>
+                </li>
+                <li class="sql-step">
+                    <b>2.</b> Freigaben setzen: Ein Haken erlaubt dem Nutzer die SQL-Abfrage, <i>„Alle“</i> gilt auch für später angelegte Nutzer.
+                    <figure class="sql-step-figure">
+                        <img src="{% static 'img/Users_Access.png' %}" alt="Tabelle Freigaben: Gehälter nur für finanz, Schichtplan für alle" class="sql-topic-img">
+                    </figure>
+                </li>
+                <li class="sql-step">
+                    <b>3.</b> So sieht es <i>firma_finanz</i> unter <i>„Nutzerfunktionen“</i>: nur <i>Gehälter</i> und <i>Schichtplan</i>.
+                    <figure class="sql-step-figure">
+                        <img src="{% static 'img/Users_View.png' %}" alt="Nutzerfunktionen von firma_finanz mit Gehälter und Schichtplan" class="sql-topic-img">
+                    </figure>
+                </li>
+            </ol>
+        </section>
+        <section id="topic-vars" class="sql-topic" role="tabpanel" aria-labelledby="subtab-vars" hidden>
+            <div class="sql-topic-text">
+                <h4 class="sql-topic-title">Variablen</h4>
+                In gespeicherten SQL-Abfragen kannst du mit geschweiften Klammern <i>{Variablen}</i> verwenden. 
                             Führt der Nutzer die Abfrage unter <i>„Nutzerfunktionen“</i> aus, muss er für jede Variable einen Wert eingeben und dieser wird dann 1:1 eingesetzt. 
                             <br>
                             <br>
@@ -103,18 +94,15 @@
                             <br> ➔ <i style="color: var(--text-secondary);">SELECT * FROM Schueler WHERE vorname="Max"</i> wird ausgeführt
                             <br><br>
                             Fertige Vorlagen mit Variablen und Dropdowns für SELECT, INSERT, UPDATE und DELETE findest du oben unter <i>„Vorlagen“</i>.
-                        </div>
-                        <img src="{% static 'img/Variable_Example.png' %}" alt="Eingabefeld für eine Variable in den Nutzerfunktionen" style="max-width: 230px; height: auto; border: 1px solid #ccc; border-radius: 6px; box-shadow: 1px 1px 6px #eee;">
-                    </div>
-                </details>
-
-                <details class="single-details" style="width: 100%;">
-                    <summary class="collapsible-summary" onclick="toggleIcon(this)">
-                        <i><i class="far fa-caret-square-right details-icon"></i> Dropdown Menü</i>
-                    </summary>
-                    <div style="display: flex; align-items: flex-start;">
-                    <div>
-                        Statt einer freien Texteingabe für Variablen kannst du auch ein Dropdown-Menü mit 
+            </div>
+            <div class="sql-topic-images">
+                <img src="{% static 'img/Variable_Example.png' %}" alt="Eingabefeld für eine Variable in den Nutzerfunktionen" class="sql-topic-img">
+            </div>
+        </section>
+        <section id="topic-dropdown" class="sql-topic" role="tabpanel" aria-labelledby="subtab-dropdown" hidden>
+            <div class="sql-topic-text">
+                <h4 class="sql-topic-title">Dropdown Menü</h4>
+                Statt einer freien Texteingabe für Variablen kannst du auch ein Dropdown-Menü mit 
                         vorgegebenen Optionen verwenden.
 
                         Die Optionen werden als SQL-Abfrage in eckigen Klammern direkt hinter der Variable angegeben:
@@ -136,18 +124,15 @@
 
                         <br><br>
                         Beim Ausführen im Code-Editor auf dieser Seite wird statt eines Dropdowns ein Textfeld angezeigt.
-                        </div>
-                        <img src="{% static 'img/Dropdown_Example.png' %}" alt="Dropdown-Menü für eine Variable in den Nutzerfunktionen" style="max-width: 230px; height: auto; border: 1px solid #ccc; border-radius: 6px; box-shadow: 1px 1px 6px #eee;">
-                    </div>
-                </details>
-
-                <details class="single-details" style="width: 100%;">
-                    <summary class="collapsible-summary" onclick="toggleIcon(this)">
-                        <i><i class="far fa-caret-square-right details-icon"></i> Kategorien</i>
-                    </summary>
-                    <div style="display: flex; align-items: flex-start;">
-                        <div>
-                            <br>Mit Ordnern fasst du SQL-Abfragen zusammen. 
+            </div>
+            <div class="sql-topic-images">
+                <img src="{% static 'img/Dropdown_Example.png' %}" alt="Dropdown-Menü für eine Variable in den Nutzerfunktionen" class="sql-topic-img">
+            </div>
+        </section>
+        <section id="topic-categories" class="sql-topic" role="tabpanel" aria-labelledby="subtab-categories" hidden>
+            <div class="sql-topic-text">
+                <h4 class="sql-topic-title">Kategorien</h4>
+                Mit Ordnern fasst du SQL-Abfragen zusammen. 
                             Einen Ordner legst du im SQL-Editor mit dem Ordner-Button an. 
                             Eine Abfrage in einem Ordner erstellst du mit dem <i>+</i> neben dem Ordner. 
                             Mit <i>„Verschieben“</i> holst du eine vorhandene Abfrage in einen Ordner oder wieder heraus.
@@ -160,62 +145,21 @@
                             Es gibt nur eine Ebene: Ordner in Ordnern sind nicht möglich.
                             <br><br>
                             Alte Namen der Form <i>Kategorie - Name</i> wurden automatisch in Ordner verschoben (eine Kopie bleibt als <i>.sql_bak</i> erhalten).
-                        </div>
-                        <img src="{% static 'img/Category_Example.png' %}" alt="Nutzerfunktionen mit Kategorien als Überschriften" style="max-width: 230px; height: auto; border: 1px solid #ccc; border-radius: 6px; box-shadow: 1px 1px 6px #eee;">
-                    </div>
-                </details>
-
-                <details class="single-details" style="width: 100%;">
-                    <summary class="collapsible-summary" onclick="toggleIcon(this)">
-                        <i><i class="far fa-caret-square-right details-icon"></i> Andere Abfrage einbinden</i>
-                    </summary>
-                    <div style="display: flex; align-items: flex-start;">
-                        <div>
-                            <br>Mit <i>&lt;&lt;Name&gt;&gt;</i> setzt du den Inhalt einer anderen gespeicherten SQL-Abfrage an dieser Stelle ein, 
+            </div>
+            <div class="sql-topic-images">
+                <img src="{% static 'img/Category_Example.png' %}" alt="Nutzerfunktionen mit Kategorien als Überschriften" class="sql-topic-img">
+            </div>
+        </section>
+        <section id="topic-include" class="sql-topic" role="tabpanel" aria-labelledby="subtab-include" hidden>
+            <div class="sql-topic-text">
+                <h4 class="sql-topic-title">Andere Abfrage einbinden</h4>
+                Mit <i>&lt;&lt;Name&gt;&gt;</i> setzt du den Inhalt einer anderen gespeicherten SQL-Abfrage an dieser Stelle ein, 
                             z.B. <i style="color: var(--text-secondary);">SELECT * FROM (&lt;&lt;Kunden/Liste&gt;&gt;) WHERE ort="Passau"</i>.
                             Variablen und Dropdowns aus der eingebundenen Abfrage funktionieren ebenfalls.
                             Ein abschließendes <i>;</i> und Kommentare der eingebundenen Abfrage werden automatisch entfernt.
-                            Liegt die Abfrage in einem Ordner, schreibst du <i>&lt;&lt;Ordner/Name&gt;&gt;</i>. Benennst oder verschiebst du eine Abfrage, werden die <i>&lt;&lt;…&gt;&gt;</i> darauf automatisch angepasst. 
-                        </div>
-                    </div>
-                </details>
-        </details>
+                            Liegt die Abfrage in einem Ordner, schreibst du <i>&lt;&lt;Ordner/Name&gt;&gt;</i>. Benennst oder verschiebst du eine Abfrage, werden die <i>&lt;&lt;…&gt;&gt;</i> darauf automatisch angepasst.
+            </div>
+        </section>
+        </div>
     </div>
 </div>
-
-<script>
-function updateIconFor(details) {
-    const icon = details.querySelector('.details-icon');
-    if (!icon) return;
-    icon.className = details.open ? 'far fa-caret-square-down details-icon' : 'far fa-caret-square-right details-icon';
-}
-
-function toggleIcon(summary) {
-    const details = summary.parentElement;
-    const icon = summary.querySelector('.details-icon');
-
-    // Toggle happens after click, so check the future state and update the icon class
-    setTimeout(() => {
-        if (!icon) return;
-        if (details.open) {
-            icon.className = 'far fa-caret-square-down details-icon';
-        } else {
-            icon.className = 'far fa-caret-square-right details-icon';
-        }
-    }, 0);
-}
-
-document.addEventListener('DOMContentLoaded', function() {
-    const detailsList = Array.from(document.querySelectorAll('details'));
-    detailsList.forEach(d => updateIconFor(d));
-
-    // Add observer to watch for programmatic changes to details elements
-    detailsList.forEach(details => {
-        // Use MutationObserver to detect when details.open attribute changes
-        const observer = new MutationObserver(() => {
-            updateIconFor(details);
-        });
-        observer.observe(details, { attributes: true, attributeFilter: ['open'] });
-    });
-});
-</script>
