@@ -19,34 +19,35 @@ SQLution - SQL IDE
     </aside>
     <div id="sidebar-splitter" class="sql-splitter sql-splitter-vertical" role="separator" aria-orientation="vertical" aria-label="Breite der Dateiliste ändern" tabindex="0"></div>
     <section id="ide-main" class="sql-main">
-        <div class="sql-tabs" role="tablist" aria-label="Hilfen">
-            <button type="button" id="tab-schema" class="sql-tab" role="tab" aria-selected="false" aria-controls="pane-schema"><i class="fas fa-table" aria-hidden="true"></i> Tabellenschema</button>
-            <button type="button" id="tab-vorlagen" class="sql-tab" role="tab" aria-selected="false" aria-controls="pane-vorlagen"><i class="fas fa-magic" aria-hidden="true"></i> Vorlagen</button>
-            <button type="button" id="tab-tutorial" class="sql-tab" role="tab" aria-selected="false" aria-controls="pane-tutorial"><i class="fas fa-graduation-cap" aria-hidden="true"></i> Tutorial</button>
+        <div class="sql-tabbar">
+            <button type="button" id="toggle-files-btn" class="btn btn-outline-secondary btn-sm sql-toggle-files" aria-expanded="false" aria-controls="file-explorer"><i class="fas fa-folder" aria-hidden="true"></i> Dateien</button>
+            <div class="sql-tabs" role="tablist" aria-label="Hilfen">
+                <button type="button" id="tab-schema" class="sql-tab" role="tab" aria-selected="false" aria-controls="pane-schema"><i class="fas fa-table" aria-hidden="true"></i> Tabellenschema</button>
+                <button type="button" id="tab-vorlagen" class="sql-tab" role="tab" aria-selected="false" aria-controls="pane-vorlagen"><i class="fas fa-magic" aria-hidden="true"></i> Vorlagen</button>
+                <button type="button" id="tab-tutorial" class="sql-tab" role="tab" aria-selected="false" aria-controls="pane-tutorial"><i class="fas fa-graduation-cap" aria-hidden="true"></i> Tutorial</button>
+            </div>
         </div>
         <div id="ide-panes" class="sql-panes">
             <div class="sql-panes-inner">
                 {% include 'sql_tutorial.html' %}
             </div>
         </div>
-        <div class="sql-toolbar">
-            <button type="button" id="toggle-files-btn" class="btn btn-outline-secondary btn-sm sql-toggle-files" aria-expanded="false" aria-controls="file-explorer"><i class="fas fa-folder" aria-hidden="true"></i> Dateien</button>
-            <span class="sql-toolbar-group">
-                <button type="button" id="run-sql-btn" class="btn btn-primary" title="Ausführen (Strg+Enter)"><i class="fas fa-play" aria-hidden="true"></i> Ausführen</button>
-                <span class="sql-hint">Strg+Enter</span>
-            </span>
-            <span class="sql-toolbar-group">
-                <button type="button" id="save-sql-btn" class="btn btn-outline-secondary" title="Speichern (Strg+S)"><i class="fas fa-save" aria-hidden="true"></i> Speichern</button>
-                <span class="sql-hint">Strg+S</span>
-            </span>
-            <span class="sql-file-name"><i class="far fa-file-alt" aria-hidden="true"></i> <span id="current-file-name"></span></span>
-            <div id="sql-success" class="sql-status" role="status" style="display:none;"></div>
-        </div>
+        <div id="panes-splitter" class="sql-splitter sql-splitter-horizontal sql-splitter-panes" role="separator" aria-orientation="horizontal" aria-label="Höhe der Hilfen ändern" tabindex="0"><span class="sql-splitter-label" aria-hidden="true">Ziehen oder Tab klicken zum Aufklappen</span></div>
         <div id="editor-results" class="sql-editor-results">
-            <div id="editor" data-user="{{ user_name }}" class="sql-editor"></div>
+            <div class="sql-editor">
+                <div id="editor" data-user="{{ user_name }}" class="sql-ace"></div>
+                <div class="sql-editor-tools">
+                    <span class="sql-file-name"><i class="far fa-file-alt" aria-hidden="true"></i> <span id="current-file-name"></span></span>
+                    <button type="button" id="run-sql-btn" class="btn btn-primary btn-sm" title="Ausführen (Strg+Enter)"><i class="fas fa-play" aria-hidden="true"></i> Ausführen</button>
+                    <button type="button" id="save-sql-btn" class="btn btn-outline-secondary btn-sm sql-icon-btn" title="Speichern (Strg+S)" aria-label="Speichern (Strg+S)"><i class="fas fa-save" aria-hidden="true"></i></button>
+                </div>
+            </div>
             <div id="editor-splitter" class="sql-splitter sql-splitter-horizontal" role="separator" aria-orientation="horizontal" aria-label="Höhe von Editor und Ergebnis ändern" tabindex="0"></div>
-            <!-- Container for AJAX-run results -->
-            <div id="sql-results" class="sql-results"></div>
+            <div class="sql-results-card">
+                <div id="sql-success" class="sql-status" role="status" style="display:none;"></div>
+                <!-- Container for AJAX-run results -->
+                <div id="sql-results" class="sql-results"></div>
+            </div>
         </div>
     </section>
 </div>

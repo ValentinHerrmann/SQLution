@@ -24,7 +24,7 @@ function initAce() {
             bindKey: { win: 'Ctrl-S', mac: 'Command-S' },
             exec: () => onSaveClick(),
         });
-        // the editor height changes with splitters, tabs and the toolbar
+        // the editor height changes with the splitters and the tab pane
         new ResizeObserver(() => editor.resize()).observe(document.getElementById('editor'));
 
         // Update editor colors when theme changes
@@ -74,7 +74,7 @@ async function parseErrorResponse(resp) {
 }
 
 /**
- * Shows a message next to the toolbar buttons
+ * Shows a message as a pill at the top of the results
  * @param {string} kind - 'success' or 'error'
  * @param {string} html - Message (already escaped)
  */
@@ -242,28 +242,42 @@ function saveSetting(key, value) {
 /**
  * Makes a separator draggable and usable with the arrow keys
  * @param {HTMLElement} splitter - Element with role="separator"
- * @param {Object} opts - min, max(), get(), set(px), save(px), fromPointer(event), keys [smaller, bigger]
+ * @param {Object} opts - min, max(), get(), set(px), save(px), fromPointer(event), keys [smaller, bigger],
+ *   optional collapseBelow (smaller values are applied as 0)
  * @returns {Function} Applies a size (clamped, not saved), e.g. a stored one
  */
 function initSplitter(splitter, opts) {
+    let current = 0;
+    let dragged = false;
     const move = (value, persist) => {
         const max = Math.max(opts.min, opts.max());
-        const size = Math.min(Math.max(value, opts.min), max);
+        const collapsed = value < opts.collapseBelow;
+        const size = collapsed ? 0 : Math.min(Math.max(value, opts.min), max);
         opts.set(size);
-        splitter.setAttribute('aria-valuemin', opts.min);
+        current = size;
+        splitter.setAttribute('aria-valuemin', opts.collapseBelow === undefined ? opts.min : 0);
         splitter.setAttribute('aria-valuemax', Math.round(max));
         splitter.setAttribute('aria-valuenow', Math.round(size));
         if (persist) opts.save(size);
         globalThis.sqlAceEditor?.resize();
     };
-    const stopDrag = () => splitter.classList.remove('dragging');
+    // a drag is saved when it ends, so that dragging a pane shut keeps its last size
+    const stopDrag = () => {
+        splitter.classList.remove('dragging');
+        if (dragged) opts.save(current);
+        dragged = false;
+    };
 
     splitter.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); // no text selection or native drag while dragging
+        splitter.focus({ focusVisible: false });
         splitter.setPointerCapture(e.pointerId);
         splitter.classList.add('dragging');
     });
     splitter.addEventListener('pointermove', (e) => {
-        if (splitter.hasPointerCapture(e.pointerId)) move(opts.fromPointer(e), true);
+        if (!splitter.hasPointerCapture(e.pointerId)) return;
+        dragged = true;
+        move(opts.fromPointer(e), false);
     });
     splitter.addEventListener('pointerup', stopDrag);
     splitter.addEventListener('pointercancel', stopDrag);
@@ -319,6 +333,7 @@ function initEditorSplitter() {
  * @param {string} key - Name under which the selected tab is remembered
  * @param {boolean} closable - A click on the selected tab closes its panel (no tab selected)
  * @param {Function} [onChange] - Called with the selected tab (or null)
+ * @returns {Function} Selects a tab (or null)
  */
 function initTabGroup(tabs, key, closable, onChange) {
     const show = (selectedTab) => {
@@ -335,15 +350,56 @@ function initTabGroup(tabs, key, closable, onChange) {
     }
     const saved = tabs.find((tab) => tab.id === loadSetting(key));
     show(saved || (closable ? null : tabs[0]));
+    return show;
 }
 
-// Tabs above the editor open one pane (schema, templates, tutorial) below them; a second click closes it.
-// The tutorial pane has its own tabs, one per topic.
+// Tabs above the editor open one pane (schema, templates, tutorial); its height is set with the splitter below it.
+// Dragging the splitter from the closed state opens the last used tab, dragging it very small (or a click on
+// the selected tab) closes the pane. The tutorial pane has its own tabs, one per topic.
 function initTabs() {
     const main = document.getElementById('ide-main');
-    if (!main) return;
-    initTabGroup([...document.querySelectorAll('.sql-tab:not(.sql-subtab)')], 'tab', true, (tab) => {
+    const tabBar = main?.querySelector('.sql-tabbar');
+    const panes = document.getElementById('ide-panes');
+    const splitter = document.getElementById('panes-splitter');
+    const editorSplitter = document.getElementById('editor-splitter');
+    if (!tabBar || !panes || !splitter || !editorSplitter) return;
+    const tabs = [...document.querySelectorAll('.sql-tab:not(.sql-subtab)')];
+    const minHeight = 60;
+    const isOpen = () => main.classList.contains('panes-open');
+    const available = () => main.clientHeight - tabBar.offsetHeight - splitter.offsetHeight - editorSplitter.offsetHeight;
+    let height = Number(loadSetting('panesHeight'));
+    let lastTab = tabs.find((tab) => tab.id === loadSetting('lastTab')) ?? tabs[0];
+    const target = () => height || available() * 0.35;
+    let select = null;
+    const apply = initSplitter(splitter, {
+        min: minHeight,
+        collapseBelow: minHeight,
+        max: () => available() - 160,
+        // closed: one arrow key step down opens the pane at its minimum
+        get: () => (isOpen() ? panes.offsetHeight : minHeight - 20),
+        set: (px) => {
+            if (px > 0 && !isOpen()) select(lastTab);
+            if (px > 0) main.style.setProperty('--panes-height', px + 'px');
+            else if (isOpen()) select(null);
+        },
+        save: (px) => {
+            if (!px) return;
+            height = px;
+            saveSetting('panesHeight', Math.round(px));
+        },
+        fromPointer: (e) => e.clientY - tabBar.getBoundingClientRect().bottom - splitter.offsetHeight / 2,
+        keys: ['ArrowUp', 'ArrowDown'],
+    });
+    select = initTabGroup(tabs, 'tab', true, (tab) => {
         main.classList.toggle('panes-open', Boolean(tab));
+        if (tab) {
+            lastTab = tab;
+            saveSetting('lastTab', tab.id);
+        }
+        apply(tab ? target() : 0);
+    });
+    globalThis.addEventListener('resize', () => {
+        if (isOpen()) apply(target());
     });
     initTabGroup([...document.querySelectorAll('.sql-subtab')], 'topic', false);
 }

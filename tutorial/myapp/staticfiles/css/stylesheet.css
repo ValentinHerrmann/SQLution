@@ -236,7 +236,27 @@ html, body {
   height: 4px;
 }
 
+.sql-splitter-panes {
+  height: 16px;
+  gap: 12px;
+}
+
+.sql-splitter-panes::before {
+  opacity: 0.4;
+}
+
+.sql-splitter-label {
+  font-size: 0.75rem;
+  line-height: 1;
+  color: var(--text-muted);
+}
+
+.sql-main.panes-open .sql-splitter-label {
+  display: none;
+}
+
 .sql-main {
+  --panes-height: 200px;
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -244,28 +264,35 @@ html, body {
   flex-direction: column;
 }
 
-/* Tabs (pills) and their pane, which slides open below them */
-.sql-tabs {
+/* Tabs (pills); the pane below them is as high as the splitter below it says */
+.sql-tabbar {
   flex: none;
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
-  padding-bottom: 0;
-  transition: padding-bottom 0.2s;
+  padding-bottom: 6px;
 }
 
-.sql-main.panes-open .sql-tabs {
-  padding-bottom: 10px;
+.sql-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .sql-tab {
-  border: 0;
+  border: 1px solid transparent;
   background: transparent;
   color: var(--text-primary);
-  padding: 6px 16px;
+  padding: 5px 15px;
   border-radius: 999px;
   cursor: pointer;
   transition: background-color 0.15s, color 0.15s;
+}
+
+/* Collapsed: the pills look like buttons that open their pane */
+.sql-main:not(.panes-open) .sql-tabs .sql-tab {
+  border-color: var(--border-color);
 }
 
 .sql-tab:hover {
@@ -284,27 +311,16 @@ html, body {
 
 .sql-panes {
   flex: none;
-  display: grid;
-  grid-template-rows: 0fr;
-  max-height: 35%;
-  visibility: hidden;
-  opacity: 0;
-  transition: grid-template-rows 0.2s, opacity 0.2s, visibility 0s 0.2s;
+  display: none;
+  height: var(--panes-height);
 }
 
 .sql-main.panes-open .sql-panes {
-  grid-template-rows: 1fr;
-  visibility: visible;
-  opacity: 1;
-  transition-delay: 0s;
-}
-
-.sql-main.panes-open:has(#tab-tutorial[aria-selected="true"]) .sql-panes {
-  max-height: 50%;
+  display: block;
 }
 
 .sql-panes-inner {
-  min-height: 0;
+  height: 100%;
   overflow-y: auto;
   background-color: var(--bg-secondary);
   border-radius: 8px;
@@ -316,9 +332,7 @@ html, body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sql-tabs,
   .sql-tab,
-  .sql-panes,
   .sql-splitter::before,
   .file-item {
     transition: none;
@@ -408,33 +422,46 @@ html, body {
   margin: 1px 2px;
 }
 
-/* Toolbar */
-.sql-toolbar {
-  flex: none;
+/* Run/save buttons and file name float in the top-right corner of the editor */
+.sql-editor-tools {
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  z-index: 5;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  padding: 10px 0;
+  gap: 8px;
+  max-width: calc(100% - 70px);
+  pointer-events: none;
 }
 
-.sql-toolbar-group {
-  display: inline-flex;
-  align-items: center;
+.sql-editor-tools .btn {
+  flex: none;
+  pointer-events: auto;
+  border-radius: 999px;
+  box-shadow: 0 1px 4px var(--shadow-medium);
 }
 
-.sql-hint {
-  margin-left: 4px;
-  font-size: 0.75em;
-  color: var(--text-secondary);
+.sql-editor-tools .btn-outline-secondary {
+  background-color: var(--bg-secondary);
+}
+
+.sql-icon-btn {
+  width: 32px;
+  height: 31px;
+  padding: 0;
 }
 
 .sql-file-name {
-  color: var(--text-secondary);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  background-color: var(--bg-primary);
 }
 
 .sql-file-name:has(#current-file-name:empty) {
@@ -445,21 +472,29 @@ html, body {
   display: none;
 }
 
+/* Status message: a pill at the top of the results card */
 .sql-status {
-  flex: 1 1 12em;
-  min-width: 0;
-  margin-left: auto;
-  text-align: right;
-  font-size: 0.9em;
-  line-height: 1.4;
-  max-height: 2.8em;
+  flex: none;
+  max-height: 40%;
   overflow-y: auto;
+  padding: 8px 12px 0;
+  text-align: right;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.sql-status-success,
+.sql-status-error {
+  display: inline-block;
+  max-width: 100%;
+  padding: 2px 12px;
+  border-radius: 12px;
+  background-color: var(--bg-tertiary);
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 
 .sql-status-success {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   color: var(--text-success);
 }
 
@@ -476,6 +511,7 @@ html, body {
 }
 
 .sql-editor {
+  position: relative;
   flex: 0 0 calc((100% - 12px) * var(--editor-ratio));
   min-height: 80px;
   overflow: hidden;
@@ -489,13 +525,26 @@ html, body {
   border-color: var(--border-color);
 }
 
-.sql-results {
+.sql-ace {
+  position: absolute;
+  inset: 0;
+}
+
+.sql-results-card {
   flex: 1;
   min-height: 80px;
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
   background-color: var(--bg-secondary);
   border-radius: 8px;
   box-shadow: var(--card-shadow);
+  overflow: hidden;
+}
+
+.sql-results {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
   padding: 0;
 }
 
