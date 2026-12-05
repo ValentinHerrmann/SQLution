@@ -8,9 +8,9 @@ SQLution - SQL IDE
 <div id="sql-ide" class="sql-ide">
     <aside id="file-explorer" class="sql-sidebar" aria-label="SQL Dateien">
         <div class="sql-sidebar-buttons">
-            <button type="button" id="sync-sql-btn" class="btn btn-primary btn-sm" title="Dateiliste neu laden" aria-label="Dateiliste neu laden"><i class="fas fa-sync" aria-hidden="true"></i></button>
-            <button type="button" id="add-sql-btn" class="btn btn-primary btn-sm" title="Neue SQL-Datei" aria-label="Neue SQL-Datei"><i class="fas fa-plus" aria-hidden="true"></i></button>
-            <button type="button" id="add-folder-btn" class="btn btn-primary btn-sm" title="Neuer Ordner" aria-label="Neuer Ordner"><i class="fas fa-folder-plus" aria-hidden="true"></i></button>
+            <button type="button" id="sync-sql-btn" class="btn btn-primary" title="Dateiliste neu laden" aria-label="Dateiliste neu laden"><i class="fas fa-sync" aria-hidden="true"></i></button>
+            <button type="button" id="add-sql-btn" class="btn btn-primary" title="Neue SQL-Datei" aria-label="Neue SQL-Datei"><i class="fas fa-plus" aria-hidden="true"></i></button>
+            <button type="button" id="add-folder-btn" class="btn btn-primary" title="Neuer Ordner" aria-label="Neuer Ordner"><i class="fas fa-folder-plus" aria-hidden="true"></i></button>
         </div>
         <h3 class="sql-sidebar-title">SQL Dateien</h3>
         <ul id="file-list" class="sql-file-list">
@@ -20,12 +20,14 @@ SQLution - SQL IDE
     <div id="sidebar-splitter" class="sql-splitter sql-splitter-vertical" role="separator" aria-orientation="vertical" aria-label="Breite der Dateiliste ändern" tabindex="0"></div>
     <section id="ide-main" class="sql-main">
         <div class="sql-tabs" role="tablist" aria-label="Hilfen">
-            <button type="button" id="tab-schema" class="sql-tab" role="tab" aria-selected="false" aria-controls="pane-schema" data-pane="schema">Tabellenschema</button>
-            <button type="button" id="tab-vorlagen" class="sql-tab" role="tab" aria-selected="false" aria-controls="pane-vorlagen" data-pane="vorlagen">Vorlagen</button>
-            <button type="button" id="tab-tutorial" class="sql-tab" role="tab" aria-selected="false" aria-controls="pane-tutorial" data-pane="tutorial">Tutorial</button>
+            <button type="button" id="tab-schema" class="sql-tab" role="tab" aria-selected="false" aria-controls="pane-schema"><i class="fas fa-table" aria-hidden="true"></i> Tabellenschema</button>
+            <button type="button" id="tab-vorlagen" class="sql-tab" role="tab" aria-selected="false" aria-controls="pane-vorlagen"><i class="fas fa-magic" aria-hidden="true"></i> Vorlagen</button>
+            <button type="button" id="tab-tutorial" class="sql-tab" role="tab" aria-selected="false" aria-controls="pane-tutorial"><i class="fas fa-graduation-cap" aria-hidden="true"></i> Tutorial</button>
         </div>
-        <div id="ide-panes" class="sql-panes" hidden>
-            {% include 'sql_tutorial.html' %}
+        <div id="ide-panes" class="sql-panes">
+            <div class="sql-panes-inner">
+                {% include 'sql_tutorial.html' %}
+            </div>
         </div>
         <div class="sql-toolbar">
             <button type="button" id="toggle-files-btn" class="btn btn-outline-secondary btn-sm sql-toggle-files" aria-expanded="false" aria-controls="file-explorer"><i class="fas fa-folder" aria-hidden="true"></i> Dateien</button>
@@ -34,10 +36,10 @@ SQLution - SQL IDE
                 <span class="sql-hint">Strg+Enter</span>
             </span>
             <span class="sql-toolbar-group">
-                <button type="button" id="save-sql-btn" class="btn btn-outline-secondary btn-sm" title="Speichern (Strg+S)"><i class="fas fa-save" aria-hidden="true"></i> Speichern</button>
+                <button type="button" id="save-sql-btn" class="btn btn-outline-secondary" title="Speichern (Strg+S)"><i class="fas fa-save" aria-hidden="true"></i> Speichern</button>
                 <span class="sql-hint">Strg+S</span>
             </span>
-            <span id="current-file-name" class="sql-file-name"></span>
+            <span class="sql-file-name"><i class="far fa-file-alt" aria-hidden="true"></i> <span id="current-file-name"></span></span>
             <div id="sql-success" class="sql-status" role="status" style="display:none;"></div>
         </div>
         <div id="editor-results" class="sql-editor-results">

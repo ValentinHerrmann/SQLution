@@ -293,7 +293,7 @@ function fileList_createBtns(f) {
 function fileList_select(liElement) {
     // hide all buttons on all list items
     for (const el of document.querySelectorAll('#file-list li')) {
-        el.style.background = '';
+        el.classList.remove('file-item-active');
         const buttons = el.querySelectorAll('button');
         for (const b of buttons) {
             b.style.display = 'none';
@@ -301,7 +301,7 @@ function fileList_select(liElement) {
     }
     // show all buttons for the selected list item
     if (liElement) {
-        liElement.style.background = 'var(--text-muted)';
+        liElement.classList.add('file-item-active');
         const buttons = liElement.querySelectorAll('button');
         for (const b of buttons) {
             b.style.display = 'inline-block';

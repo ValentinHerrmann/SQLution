@@ -94,11 +94,12 @@ html, body {
 
 /* IDE fills the area below the navbar: sidebar | splitter | main column */
 .sql-ide {
-  --sidebar-width: 220px;
+  --sidebar-width: 240px;
   --editor-ratio: 0.4;
+  --card-shadow: 0 1px 4px var(--shadow-light);
   display: flex;
   height: 100%;
-  padding: 10px 0;
+  padding: 12px;
   min-height: 0;
 }
 
@@ -113,7 +114,7 @@ html, body {
 
 .sql-sidebar-buttons {
   display: flex;
-  gap: 5px;
+  gap: 8px;
 }
 
 .sql-sidebar-buttons .btn {
@@ -122,19 +123,20 @@ html, body {
 }
 
 .sql-sidebar-title {
-  font-size: 1rem;
-  margin: 8px 0 4px;
+  font-size: 1.15rem;
+  margin: 16px 0 8px 4px;
 }
 
 .sql-file-list {
   list-style: none;
-  padding: 0;
   margin: 0;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
+  padding: 6px;
+  background-color: var(--bg-secondary);
+  border-radius: 8px;
+  box-shadow: var(--card-shadow);
 }
 
 .sql-file-list-info {
@@ -151,9 +153,19 @@ html, body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 3px 2px 3px 8px;
+  padding: 8px 4px 8px 10px;
   cursor: pointer;
-  border-bottom: 1px solid var(--border-color);
+  border-radius: 6px;
+  transition: background-color 0.15s;
+}
+
+.file-item:hover {
+  background-color: var(--bg-tertiary);
+}
+
+.file-item.file-item-active {
+  background-color: var(--accent-primary);
+  color: #fff;
 }
 
 .file-item-nested {
@@ -188,12 +200,15 @@ html, body {
   content: "";
   border-radius: 2px;
   background: var(--border-hover);
+  opacity: 0;
+  transition: opacity 0.15s;
 }
 
 .sql-splitter:hover::before,
 .sql-splitter:focus::before,
 .sql-splitter.dragging::before {
   background: var(--accent-primary);
+  opacity: 1;
 }
 
 .sql-splitter:focus-visible {
@@ -229,46 +244,141 @@ html, body {
   flex-direction: column;
 }
 
-/* Tabs and their pane */
+/* Tabs (pills) and their pane, which slides open below them */
 .sql-tabs {
   flex: none;
   display: flex;
-  gap: 2px;
-  border-bottom: 1px solid var(--border-color);
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 0;
+  transition: padding-bottom 0.2s;
+}
+
+.sql-main.panes-open .sql-tabs {
+  padding-bottom: 10px;
 }
 
 .sql-tab {
-  border: 1px solid transparent;
-  border-bottom: 0;
+  border: 0;
   background: transparent;
-  color: var(--text-secondary);
-  padding: 3px 12px;
-  border-radius: 6px 6px 0 0;
+  color: var(--text-primary);
+  padding: 6px 16px;
+  border-radius: 999px;
   cursor: pointer;
-  font-size: 0.9em;
+  transition: background-color 0.15s, color 0.15s;
 }
 
 .sql-tab:hover {
-  background: var(--bg-secondary);
+  background: var(--bg-tertiary);
+}
+
+.sql-tab:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
 }
 
 .sql-tab[aria-selected="true"] {
-  background: var(--bg-secondary);
-  border-color: var(--border-color);
-  color: var(--text-primary);
-  font-weight: bold;
-  margin-bottom: -1px;
+  background: var(--accent-primary);
+  color: #fff;
 }
 
 .sql-panes {
   flex: none;
+  display: grid;
+  grid-template-rows: 0fr;
   max-height: 35%;
+  visibility: hidden;
+  opacity: 0;
+  transition: grid-template-rows 0.2s, opacity 0.2s, visibility 0s 0.2s;
+}
+
+.sql-main.panes-open .sql-panes {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  opacity: 1;
+  transition-delay: 0s;
+}
+
+.sql-main.panes-open:has(#tab-tutorial[aria-selected="true"]) .sql-panes {
+  max-height: 50%;
+}
+
+.sql-panes-inner {
+  min-height: 0;
   overflow-y: auto;
-  padding: 8px 10px;
   background-color: var(--bg-secondary);
-  border: 1px solid var(--border-color);
-  border-top: 0;
-  border-radius: 0 0 6px 6px;
+  border-radius: 8px;
+  box-shadow: var(--card-shadow);
+}
+
+.sql-pane {
+  padding: 12px 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sql-tabs,
+  .sql-tab,
+  .sql-panes,
+  .sql-splitter::before,
+  .file-item {
+    transition: none;
+  }
+}
+
+/* Tutorial: topic list on the left, text and images of the selected topic on the right */
+.sql-tutorial {
+  display: flex;
+  gap: 20px;
+}
+
+.sql-subtabs {
+  flex: none;
+  width: 13em;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sql-subtab {
+  text-align: left;
+  padding: 6px 14px;
+  border-radius: 8px;
+}
+
+.sql-topics {
+  flex: 1;
+  min-width: 0;
+}
+
+.sql-topic:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.sql-topic-text {
+  flex: 1 1 22em;
+  min-width: 0;
+}
+
+.sql-topic-title {
+  font-size: 1.1rem;
+  margin-bottom: 8px;
+}
+
+.sql-topic-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.sql-topic-img {
+  max-height: 200px;
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+  box-shadow: 0 1px 4px var(--shadow-medium);
 }
 
 .sql-pane-text {
@@ -304,8 +414,8 @@ html, body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
-  padding: 6px 0;
+  gap: 8px 12px;
+  padding: 10px 0;
 }
 
 .sql-toolbar-group {
@@ -320,12 +430,15 @@ html, body {
 }
 
 .sql-file-name {
-  font-weight: bold;
   color: var(--text-secondary);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.sql-file-name:has(#current-file-name:empty) {
+  display: none;
 }
 
 .sql-toggle-files {
@@ -365,8 +478,15 @@ html, body {
 .sql-editor {
   flex: 0 0 calc((100% - 12px) * var(--editor-ratio));
   min-height: 80px;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
+  overflow: hidden;
+  border-radius: 8px;
+  box-shadow: var(--card-shadow);
+}
+
+.sql-results table,
+.sql-results th,
+.sql-results td {
+  border-color: var(--border-color);
 }
 
 .sql-results {
@@ -374,14 +494,26 @@ html, body {
   min-height: 80px;
   overflow: auto;
   background-color: var(--bg-secondary);
-  border-radius: 6px;
+  border-radius: 8px;
+  box-shadow: var(--card-shadow);
   padding: 0;
 }
 
 @media (max-width: 1023px) {
   .sql-ide {
     flex-direction: column;
-    padding: 6px 0;
+    padding: 8px;
+  }
+
+  .sql-tutorial {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .sql-subtabs {
+    width: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
   }
 
   .sql-sidebar {

@@ -287,7 +287,7 @@ function initSidebarSplitter() {
         get: () => sidebar.offsetWidth,
         set: (px) => ide.style.setProperty('--sidebar-width', px + 'px'),
         save: (px) => saveSetting('sidebarWidth', Math.round(px)),
-        fromPointer: (e) => e.clientX - ide.getBoundingClientRect().left - splitter.offsetWidth / 2,
+        fromPointer: (e) => e.clientX - sidebar.getBoundingClientRect().left - splitter.offsetWidth / 2,
         keys: ['ArrowLeft', 'ArrowRight'],
     });
     const saved = Number(loadSetting('sidebarWidth'));
@@ -313,25 +313,39 @@ function initEditorSplitter() {
     if (saved) apply(saved * available());
 }
 
-// Tabs above the editor open one pane (schema, templates, tutorial) below them; a second click closes it
-function initTabs() {
-    const tabs = document.querySelectorAll('.sql-tab');
-    const panes = document.getElementById('ide-panes');
-    if (!panes) return;
-    const show = (name) => {
+/**
+ * Makes buttons with role="tab" switch their panels (found via aria-controls)
+ * @param {HTMLElement[]} tabs - The tabs of one tablist
+ * @param {string} key - Name under which the selected tab is remembered
+ * @param {boolean} closable - A click on the selected tab closes its panel (no tab selected)
+ * @param {Function} [onChange] - Called with the selected tab (or null)
+ */
+function initTabGroup(tabs, key, closable, onChange) {
+    const show = (selectedTab) => {
         for (const tab of tabs) {
-            const selected = tab.dataset.pane === name;
+            const selected = tab === selectedTab;
             tab.setAttribute('aria-selected', String(selected));
-            document.getElementById('pane-' + tab.dataset.pane).hidden = !selected;
+            document.getElementById(tab.getAttribute('aria-controls')).hidden = !selected;
         }
-        panes.hidden = !name;
-        saveSetting('tab', name);
+        saveSetting(key, selectedTab?.id ?? '');
+        onChange?.(selectedTab);
     };
     for (const tab of tabs) {
-        tab.addEventListener('click', () => show(tab.getAttribute('aria-selected') === 'true' ? '' : tab.dataset.pane));
+        tab.addEventListener('click', () => show(closable && tab.getAttribute('aria-selected') === 'true' ? null : tab));
     }
-    const saved = loadSetting('tab');
-    show([...tabs].some((tab) => tab.dataset.pane === saved) ? saved : '');
+    const saved = tabs.find((tab) => tab.id === loadSetting(key));
+    show(saved || (closable ? null : tabs[0]));
+}
+
+// Tabs above the editor open one pane (schema, templates, tutorial) below them; a second click closes it.
+// The tutorial pane has its own tabs, one per topic.
+function initTabs() {
+    const main = document.getElementById('ide-main');
+    if (!main) return;
+    initTabGroup([...document.querySelectorAll('.sql-tab:not(.sql-subtab)')], 'tab', true, (tab) => {
+        main.classList.toggle('panes-open', Boolean(tab));
+    });
+    initTabGroup([...document.querySelectorAll('.sql-subtab')], 'topic', false);
 }
 
 // Narrow screens: the file list is shown on demand
@@ -389,16 +403,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // load files if explorer exists
     if (document.getElementById('file-list')) loadFileList();
-
-    // Only one <details> can be open at once
-    const allDetails = document.querySelectorAll('.single-details');
-    for (const details of allDetails) {
-        details.addEventListener('toggle', function () {
-            if (details.open) {
-                for (const other of allDetails) if (other !== details) other.open = false;
-            }
-        });
-    }
 });
 
 // Listen for theme changes
