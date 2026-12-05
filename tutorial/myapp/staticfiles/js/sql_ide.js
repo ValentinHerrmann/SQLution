@@ -1,7 +1,5 @@
 // SQL IDE client-side logic: Ace initialization and SQL execution
 // File list functionality is in file_list.js
-let prevEditorHeight = null;
-
 function initAce() {
     try {
         ace.require("ace/ext/language_tools");
@@ -15,6 +13,19 @@ function initAce() {
             enableLiveAutocompletion: false,
         });
         globalThis.sqlAceEditor.setValue("");
+
+        editor.commands.addCommand({
+            name: 'runSql',
+            bindKey: { win: 'Ctrl-Enter', mac: 'Command-Enter' },
+            exec: runSqlFromEditor,
+        });
+        editor.commands.addCommand({
+            name: 'saveSql',
+            bindKey: { win: 'Ctrl-S', mac: 'Command-S' },
+            exec: () => onSaveClick(),
+        });
+        // the editor height changes with the splitters and the tab pane
+        new ResizeObserver(() => editor.resize()).observe(document.getElementById('editor'));
 
         // Update editor colors when theme changes
         updateEditorColors();
@@ -60,6 +71,20 @@ async function parseErrorResponse(resp) {
         console.error('Error reading error body', e);
     }
     return errorMsg;
+}
+
+/**
+ * Shows a message as a pill at the top of the results
+ * @param {string} kind - 'success' or 'error'
+ * @param {string} html - Message (already escaped)
+ */
+function showSqlStatus(kind, html) {
+    if (kind === 'error') document.getElementById('sql-results')?.replaceChildren();
+    const container = document.getElementById('sql-success');
+    if (!container) return;
+    container.style.display = 'block';
+    container.innerHTML = `<div class="sql-status-${kind}">${html}</div>`;
+    container.title = container.textContent;
 }
 
 function renderResultsTable(columns, rows, resultsContainer) {
@@ -108,7 +133,7 @@ function renderResultsTable(columns, rows, resultsContainer) {
 async function runSqlFromEditor() {
     const editor = globalThis.sqlAceEditor;
     if (!editor) return;
-    var sql = editor.getValue();
+    let sql = editor.getValue();
     try {
         const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
         const headers = { 'Content-Type': 'application/json' };
@@ -144,6 +169,7 @@ async function runSqlFromEditor() {
     if (successContainer) {
         successContainer.style.display = 'none';
         successContainer.innerHTML = '';
+        successContainer.title = '';
     }
 
     resultsContainer.innerHTML = '<div style="padding:8px;color:var(--text-secondary);">Ausführen…</div>';
@@ -158,60 +184,22 @@ async function runSqlFromEditor() {
         });
         if (!resp.ok) {
             const errorMsg = await parseErrorResponse(resp);
-            successContainer.style.display = 'block';
-            successContainer.innerHTML = `<div style="padding:2px;color:var(--text-danger);"><p>Fehler beim Ausführen der Abfrage:</p> ${escapeHtml(errorMsg)}</div>`;
+            showSqlStatus('error', `Fehler beim Ausführen der Abfrage: ${escapeHtml(errorMsg)}`);
             console.error('Run SQL HTTP error', resp.status, errorMsg);
-            setEditorHalf();
             return;
         }
         const data = await resp.json();
         if (data.error) {
-            successContainer.style.display = 'block';
-            successContainer.innerHTML = `<div style="padding:2px;color:var(--text-danger);">Fehler: ${escapeHtml(data.error)}</div>`;
-            setEditorHalf();
+            showSqlStatus('error', `Fehler: ${escapeHtml(data.error)}`);
             return;
         }
         const columns = data.columns || [];
         const rows = data.result || [];
         renderResultsTable(columns, rows, resultsContainer);
-        setEditorHalf();
-        successContainer.style.display = 'block';
-        successContainer.innerHTML = `<div style="padding:2px;color:var(--text-success);"><i class="fas fa-check-circle" aria-hidden="true" style="margin-right:6px;"></i>Abfrage erfolgreich ausgeführt.</div>`;
+        showSqlStatus('success', '<i class="fas fa-check-circle" aria-hidden="true"></i> Abfrage erfolgreich ausgeführt.');
     } catch (err) {
         console.error('Run SQL error', err);
-        successContainer.style.display = 'block';
-        successContainer.innerHTML = `<div style="padding:2px;color:var(--text-danger);"><p>Fehler beim Ausführen der Abfrage:</p> ${err}</div>`;
-        setEditorHalf();
-    }
-}
-
-// Adjust editor height to half the viewport and trigger Ace resize
-function setEditorHalf() {
-    try {
-        const editorElem = document.getElementById('editor');
-        if (!editorElem) return;
-        if (prevEditorHeight === null) prevEditorHeight = editorElem.style.height || globalThis.getComputedStyle(editorElem).height || '';
-        editorElem.style.height = '85%';
-        const editor = globalThis.sqlAceEditor;
-        if (editor && typeof editor.resize === 'function') editor.resize();
-    } catch (e) {
-        console.error('setEditorHalf error', e);
-    }
-}
-
-// Restore editor height to previous value and trigger Ace resize
-function restoreEditorHeight() {
-    try {
-        const editorElem = document.getElementById('editor');
-        if (!editorElem) return;
-        if (prevEditorHeight !== null) {
-            editorElem.style.height = prevEditorHeight;
-            prevEditorHeight = null;
-        }
-        const editor = globalThis.sqlAceEditor;
-        if (editor && typeof editor.resize === 'function') editor.resize();
-    } catch (e) {
-        console.error('restoreEditorHeight error', e);
+        showSqlStatus('error', `Fehler beim Ausführen der Abfrage: ${escapeHtml(err)}`);
     }
 }
 
@@ -233,21 +221,216 @@ async function warnIfDDL(query) {
     return true;
 }
 
+// Settings of the IDE layout are kept in the browser (localStorage can throw, e.g. when storage is blocked)
+function loadSetting(key) {
+    try {
+        return localStorage.getItem('sqlIde.' + key);
+    } catch (err) {
+        console.warn('localStorage not available', err);
+        return null;
+    }
+}
+
+function saveSetting(key, value) {
+    try {
+        localStorage.setItem('sqlIde.' + key, value);
+    } catch (err) {
+        console.warn('localStorage not available', err);
+    }
+}
+
+/**
+ * Makes a separator draggable and usable with the arrow keys
+ * @param {HTMLElement} splitter - The splitter button
+ * @param {Object} opts - min, max(), get(), set(px), save(px), fromPointer(event), keys [smaller, bigger],
+ *   optional collapseBelow (smaller values are applied as 0)
+ * @returns {Function} Applies a size (clamped, not saved), e.g. a stored one
+ */
+function initSplitter(splitter, opts) {
+    let current = 0;
+    let dragged = false;
+    const move = (value, persist) => {
+        const max = Math.max(opts.min, opts.max());
+        const collapsed = value < opts.collapseBelow;
+        const size = collapsed ? 0 : Math.min(Math.max(value, opts.min), max);
+        opts.set(size);
+        current = size;
+        if (persist) opts.save(size);
+        globalThis.sqlAceEditor?.resize();
+    };
+    // a drag is saved when it ends, so that dragging a pane shut keeps its last size
+    const stopDrag = () => {
+        splitter.classList.remove('dragging');
+        if (dragged) opts.save(current);
+        dragged = false;
+    };
+
+    splitter.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); // no text selection or native drag while dragging
+        splitter.focus({ focusVisible: false });
+        splitter.setPointerCapture(e.pointerId);
+        splitter.classList.add('dragging');
+    });
+    splitter.addEventListener('pointermove', (e) => {
+        if (!splitter.hasPointerCapture(e.pointerId)) return;
+        dragged = true;
+        move(opts.fromPointer(e), false);
+    });
+    splitter.addEventListener('pointerup', stopDrag);
+    splitter.addEventListener('pointercancel', stopDrag);
+    splitter.addEventListener('keydown', (e) => {
+        const direction = opts.keys.indexOf(e.key);
+        if (direction === -1) return;
+        e.preventDefault();
+        move(opts.get() + (direction === 0 ? -20 : 20), true);
+    });
+    return (value) => move(value, false);
+}
+
+function initSidebarSplitter() {
+    const ide = document.getElementById('sql-ide');
+    const sidebar = document.getElementById('file-explorer');
+    const splitter = document.getElementById('sidebar-splitter');
+    if (!ide || !sidebar || !splitter) return;
+    const apply = initSplitter(splitter, {
+        min: 150,
+        max: () => ide.clientWidth / 2,
+        get: () => sidebar.offsetWidth,
+        set: (px) => ide.style.setProperty('--sidebar-width', px + 'px'),
+        save: (px) => saveSetting('sidebarWidth', Math.round(px)),
+        fromPointer: (e) => e.clientX - sidebar.getBoundingClientRect().left - splitter.offsetWidth / 2,
+        keys: ['ArrowLeft', 'ArrowRight'],
+    });
+    const saved = Number(loadSetting('sidebarWidth'));
+    if (saved) apply(saved);
+}
+
+function initEditorSplitter() {
+    const area = document.getElementById('editor-results');
+    const editorElem = document.getElementById('editor');
+    const splitter = document.getElementById('editor-splitter');
+    if (!area || !editorElem || !splitter) return;
+    const available = () => area.clientHeight - splitter.offsetHeight;
+    const apply = initSplitter(splitter, {
+        min: 80,
+        max: () => available() - 80,
+        get: () => editorElem.offsetHeight,
+        set: (px) => area.style.setProperty('--editor-ratio', px / available()),
+        save: (px) => saveSetting('editorRatio', px / available()),
+        fromPointer: (e) => e.clientY - area.getBoundingClientRect().top - splitter.offsetHeight / 2,
+        keys: ['ArrowUp', 'ArrowDown'],
+    });
+    const saved = Number(loadSetting('editorRatio'));
+    if (saved) apply(saved * available());
+}
+
+/**
+ * Makes buttons with role="tab" switch their panels (found via aria-controls)
+ * @param {HTMLElement[]} tabs - The tabs of one tablist
+ * @param {string} key - Name under which the selected tab is remembered
+ * @param {boolean} closable - A click on the selected tab closes its panel (no tab selected)
+ * @param {Function} [onChange] - Called with the selected tab (or null)
+ * @returns {Function} Selects a tab (or null)
+ */
+function initTabGroup(tabs, key, closable, onChange) {
+    const show = (selectedTab) => {
+        for (const tab of tabs) {
+            const selected = tab === selectedTab;
+            tab.setAttribute('aria-selected', String(selected));
+            document.getElementById(tab.getAttribute('aria-controls')).hidden = !selected;
+        }
+        saveSetting(key, selectedTab?.id ?? '');
+        onChange?.(selectedTab);
+    };
+    for (const tab of tabs) {
+        tab.addEventListener('click', () => show(closable && tab.getAttribute('aria-selected') === 'true' ? null : tab));
+    }
+    const saved = tabs.find((tab) => tab.id === loadSetting(key));
+    show(saved || (closable ? null : tabs[0]));
+    return show;
+}
+
+// Tabs above the editor open one pane (schema, templates, tutorial); its height is set with the splitter below it.
+// Dragging the splitter from the closed state opens the last used tab, dragging it very small (or a click on
+// the selected tab) closes the pane. The tutorial pane has its own tabs, one per topic.
+function initTabs() {
+    const main = document.getElementById('ide-main');
+    const tabBar = main?.querySelector('.sql-tabbar');
+    const panes = document.getElementById('ide-panes');
+    const splitter = document.getElementById('panes-splitter');
+    const editorSplitter = document.getElementById('editor-splitter');
+    if (!tabBar || !panes || !splitter || !editorSplitter) return;
+    const tabs = [...document.querySelectorAll('.sql-tab:not(.sql-subtab)')];
+    const minHeight = 60;
+    const isOpen = () => main.classList.contains('panes-open');
+    const available = () => main.clientHeight - tabBar.offsetHeight - splitter.offsetHeight - editorSplitter.offsetHeight;
+    let height = Number(loadSetting('panesHeight'));
+    let lastTab = tabs.find((tab) => tab.id === loadSetting('lastTab')) ?? tabs[0];
+    const target = () => height || available() * 0.35;
+    let select = null;
+    const apply = initSplitter(splitter, {
+        min: minHeight,
+        collapseBelow: minHeight,
+        max: () => available() - 160,
+        // closed: one arrow key step down opens the pane at its minimum
+        get: () => (isOpen() ? panes.offsetHeight : minHeight - 20),
+        set: (px) => {
+            if (px > 0 && !isOpen()) select(lastTab);
+            if (px > 0) main.style.setProperty('--panes-height', px + 'px');
+            else if (isOpen()) select(null);
+        },
+        save: (px) => {
+            if (!px) return;
+            height = px;
+            saveSetting('panesHeight', Math.round(px));
+        },
+        fromPointer: (e) => e.clientY - tabBar.getBoundingClientRect().bottom - splitter.offsetHeight / 2,
+        keys: ['ArrowUp', 'ArrowDown'],
+    });
+    select = initTabGroup(tabs, 'tab', true, (tab) => {
+        main.classList.toggle('panes-open', Boolean(tab));
+        if (tab) {
+            lastTab = tab;
+            saveSetting('lastTab', tab.id);
+        }
+        apply(tab ? target() : 0);
+    });
+    globalThis.addEventListener('resize', () => {
+        if (isOpen()) apply(target());
+    });
+    initTabGroup([...document.querySelectorAll('.sql-subtab')], 'topic', false);
+}
+
+// Narrow screens: the file list is shown on demand
+function initFilesToggle() {
+    const ide = document.getElementById('sql-ide');
+    const btn = document.getElementById('toggle-files-btn');
+    if (!ide || !btn) return;
+    btn.addEventListener('click', () => {
+        const open = ide.classList.toggle('files-open');
+        btn.setAttribute('aria-expanded', String(open));
+    });
+}
+
+async function onSaveClick(e) {
+    e?.preventDefault();
+    e?.stopPropagation();
+    await saveCurrentFile();
+}
+
 // Wire up events once DOM is ready
 document.addEventListener('DOMContentLoaded', function () {
     initAce();
+    initSidebarSplitter();
+    initEditorSplitter();
+    initTabs();
+    initFilesToggle();
 
     const syncBtn = document.getElementById('sync-sql-btn');
     if (syncBtn) syncBtn.addEventListener('click', loadFileList);
 
     const saveBtn = document.getElementById('save-sql-btn');
-    if (saveBtn) {
-        saveBtn.addEventListener('click', async (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            await saveCurrentFile();
-        });
-    }
+    if (saveBtn) saveBtn.addEventListener('click', onSaveClick);
 
     const addBtn = document.getElementById('add-sql-btn');
     if (addBtn) addBtn.addEventListener('click', () => addSQLFileDialog());
@@ -273,16 +456,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // load files if explorer exists
     if (document.getElementById('file-list')) loadFileList();
-
-    // Only one <details> can be open at once
-    const allDetails = document.querySelectorAll('.single-details');
-    for (const details of allDetails) {
-        details.addEventListener('toggle', function () {
-            if (details.open) {
-                for (const other of allDetails) if (other !== details) other.open = false;
-            }
-        });
-    }
 });
 
 // Listen for theme changes

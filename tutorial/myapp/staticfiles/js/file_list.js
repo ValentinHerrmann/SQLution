@@ -29,6 +29,16 @@ function fileList_headers() {
 }
 
 /**
+ * Remembers the open file and shows its name in the toolbar
+ * @param {string} name - Filename ('' if no file is open)
+ */
+function fileList_setFilename(name) {
+    filenameOnLoad = name;
+    const label = document.getElementById('current-file-name');
+    if (label) label.textContent = name;
+}
+
+/**
  * Splits a filename into its folder and its label
  * @param {string} f - Filename, e.g. "Ordner/Name.sql" or "Name.sql"
  * @returns {{folder: string, label: string}} Folder ('' if none) and the filename without folder
@@ -45,7 +55,7 @@ function fileList_splitName(f) {
 function fileList_clearEditor() {
     const editor = globalThis.sqlAceEditor;
     if (editor) editor.setValue('', -1);
-    filenameOnLoad = '';
+    fileList_setFilename('');
     contentOnLoad = '';
 }
 
@@ -127,7 +137,7 @@ async function on_rnBtn_click(e, f) {
     if (!newName.toLowerCase().endsWith('.sql')) newName += '.sql';
     if (folder) newName = `${folder}/${newName}`;
     if (await renameFile(f, newName) && filenameOnLoad === f) {
-        filenameOnLoad = newName;
+        fileList_setFilename(newName);
     }
     await loadFileList();
 }
@@ -145,7 +155,7 @@ async function on_mvBtn_click(e, f) {
     if (newFolder === null || newFolder === folder) return;
     const newName = newFolder ? `${newFolder}/${label}` : label;
     if (await renameFile(f, newName) && filenameOnLoad === f) {
-        filenameOnLoad = newName;
+        fileList_setFilename(newName);
     }
     await loadFileList();
 }
@@ -240,19 +250,11 @@ async function deleteFile(f) {
  */
 function fileList_createListElement(f, label = f, isFolder = false) {
     const li = document.createElement('li');
-    li.style.display = 'flex';
-    li.style.justifyContent = 'space-between';
-    li.style.alignItems = 'center';
-    li.style.padding = '10px';
-    li.style.paddingRight = '2px';
-    li.style.cursor = 'pointer';
-    li.style.borderBottom = '1px solid var(--border)';
-    li.style.borderRadius = '4px';
-    li.style.marginBottom = '0px';
-
+    li.className = 'file-item';
+    li.title = label;
     const nameSpan = document.createElement('span');
     nameSpan.textContent = label;
-    nameSpan.style.flex = '1 1 auto';
+    nameSpan.className = 'file-item-name';
     if (isFolder) {
         nameSpan.innerHTML = '<i class="fas fa-folder" aria-hidden="true"></i> ';
         const bold = document.createElement('b');
@@ -273,10 +275,7 @@ function fileList_createListElement(f, label = f, isFolder = false) {
  */
 function fileList_createBtns(f) {
     const btn_li = document.createElement('div');
-    btn_li.style.display = 'flex';
-    btn_li.style.flexDirection = 'column';
-    btn_li.style.gap = '1px';
-    btn_li.style.alignItems = 'center';
+    btn_li.className = 'file-item-buttons';
 
     const delBtn = createDelBtn(f);
     const rnBtn = createRnBtn(f);
@@ -294,7 +293,7 @@ function fileList_createBtns(f) {
 function fileList_select(liElement) {
     // hide all buttons on all list items
     for (const el of document.querySelectorAll('#file-list li')) {
-        el.style.background = '';
+        el.classList.remove('file-item-active');
         const buttons = el.querySelectorAll('button');
         for (const b of buttons) {
             b.style.display = 'none';
@@ -302,7 +301,7 @@ function fileList_select(liElement) {
     }
     // show all buttons for the selected list item
     if (liElement) {
-        liElement.style.background = 'var(--text-muted)';
+        liElement.classList.add('file-item-active');
         const buttons = liElement.querySelectorAll('button');
         for (const b of buttons) {
             b.style.display = 'inline-block';
@@ -356,7 +355,7 @@ async function on_rnFolderBtn_click(e, folder) {
     if (!newName || newName === folder) return;
     if (await fileList_folderRequest('POST', { old: folder, new: newName }, newName)) {
         if (filenameOnLoad.startsWith(folder + '/')) {
-            filenameOnLoad = newName + filenameOnLoad.slice(folder.length);
+            fileList_setFilename(newName + filenameOnLoad.slice(folder.length));
         }
         await loadFileList();
     }
@@ -387,10 +386,7 @@ async function on_delFolderBtn_click(e, folder) {
  */
 function fileList_createFolderBtns(folder) {
     const btn_li = document.createElement('div');
-    btn_li.style.display = 'flex';
-    btn_li.style.flexDirection = 'column';
-    btn_li.style.gap = '1px';
-    btn_li.style.alignItems = 'center';
+    btn_li.className = 'file-item-buttons';
     btn_li.appendChild(createBtnFilelistInline('Neue SQL-Datei in diesem Ordner', 'var(--text-warning)', folder, 'fas fa-plus', on_addInFolderBtn_click));
     btn_li.appendChild(createBtnFilelistInline('Ordner umbenennen', 'var(--text-warning)', folder, 'fas fa-edit', on_rnFolderBtn_click));
     btn_li.appendChild(createBtnFilelistInline('Ordner löschen', 'var(--text-danger)', folder, 'fas fa-trash', on_delFolderBtn_click));
@@ -404,7 +400,7 @@ function fileList_createFolderBtns(folder) {
 function fileList_prepareOuterScope() {
     const ul = document.getElementById('file-list');
     if (ul) {
-        ul.innerHTML = '<li style="padding:0px; color:var(--text-secondary);">Lade Dateien…</li>';
+        ul.innerHTML = '<li class="sql-file-list-info">Lade Dateien…</li>';
     }
     return ul;
 }
@@ -436,7 +432,7 @@ function fileList_appendFile(ul, f) {
         li.appendChild(fileList_createBtns(f));
     }
     if (f.includes('/')) {
-        li.style.paddingLeft = '28px';
+        li.classList.add('file-item-nested');
     }
     ul.appendChild(li);
     return li;
@@ -483,7 +479,7 @@ async function loadFileList() {
             await loadFileIntoEditor(loadedFiles[0], firstLi);
         }
     } catch (err) {
-        ul.innerHTML = '<li style="padding:0.8rem; color:var(--text-danger);">Fehler beim Laden der Dateien.</li>';
+        ul.innerHTML = '<li class="sql-file-list-error">Fehler beim Laden der Dateien.</li>';
         console.error(err);
     }
 }
@@ -570,11 +566,6 @@ async function saveCurrentFile() {
 async function loadFileIntoEditor(filename, liElement) {
     const requestId = ++loadRequestId;
     try {
-        // restore editor height when opening a file (remove result view)
-        if (typeof restoreEditorHeight === 'function') {
-            restoreEditorHeight();
-        }
-
         const editor = globalThis.sqlAceEditor;
         if (!editor) throw new Error('Editor not initialized');
 
@@ -609,13 +600,13 @@ async function loadFileIntoEditor(filename, liElement) {
             if (savedContent) {
                 editor.setValue(savedContent, -1);
                 contentOnLoad = savedContent;
-                filenameOnLoad = filename;
+                fileList_setFilename(filename);
                 return;
             }
             const content = '-- Ein Playground ist eine Code-Umgebung zum Ausprobieren von SQL-Abfragen.\n-- Was du machst, wird gelöscht, sobald du dich abmeldest oder den Browser schließt.\n\n-- Um deine SQL-Abfragen zu speichern, erstelle eine neue SQL-Datei über das\n-- "+"-Symbol oben links im Dateiexplorer.\n\n\n';
             editor.setValue(content, -1);
             contentOnLoad = content;
-            filenameOnLoad = filename;
+            fileList_setFilename(filename);
             return;
         }
         else {
@@ -626,7 +617,7 @@ async function loadFileIntoEditor(filename, liElement) {
             editor.setValue(content, -1);
             contentOnLoad = content;
             versionOnLoad = resp.headers.get('X-File-Version') || '';
-            filenameOnLoad = filename;
+            fileList_setFilename(filename);
         }
     } catch (err) {
         console.error(err);
