@@ -11,6 +11,7 @@ function initAce() {
             enableBasicAutocompletion: true,
             enableSnippets: true,
             enableLiveAutocompletion: false,
+            wrap: true, // long lines wrap at the editor width (at spaces where possible)
         });
         globalThis.sqlAceEditor.setValue("");
 
@@ -169,41 +170,76 @@ function renderResultsTable(columns, rows, resultsContainer) {
     resultsContainer.appendChild(table);
 }
 
+// Headers for JSON POST requests (with CSRF token)
+function jsonHeaders() {
+    const headers = { 'Content-Type': 'application/json' };
+    const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
+    if (csrftoken) headers['X-CSRFToken'] = csrftoken;
+    return headers;
+}
+
+function postJson(url, payload) {
+    return fetch(url, { method: 'POST', headers: jsonHeaders(), body: JSON.stringify(payload) });
+}
+
+// Resolves subqueries; returns the SQL, or null if that failed with an error message (shown in the results)
+async function resolveSubqueries(sql) {
+    try {
+        const resp = await postJson('/api/sql/resolve_subqueries', { sql: sql });
+        if (resp.ok) return await resp.text();
+        console.error(`Error resolving subqueries: `, resp.status);
+        document.getElementById('sql-results').innerHTML = `<div style="padding:8px;color:var(--text-danger);">${escapeHtml(await resp.text())}</div>`;
+        return null;
+    } catch (e) {
+        console.error(`Error resolving subqueries:`, e);
+        return sql;
+    }
+}
+
+// Asks for the values of the placeholders {name} / {name}[SQL] of the SQL.
+// Returns {values} ({} values = no placeholders), or null if aborted (error shown or 'Abbrechen')
+async function askPlaceholderValues(sql) {
+    const resp = await postJson('/api/sql/placeholders', { sql: sql });
+    if (resp.redirected || !(resp.headers.get('content-type') || '').includes('application/json')) {
+        showSqlStatus('error', 'Sitzung abgelaufen. Bitte neu anmelden.');
+        return null;
+    }
+    const data = await resp.json();
+    if (!resp.ok) {
+        showSqlStatus('error', `Fehler: ${escapeHtml(data.error)}`);
+        return null;
+    }
+    if (data.inputs.length + data.dropdowns.length === 0) return { values: undefined };
+    const values = await showPlaceholderDialog(data.inputs, data.dropdowns);
+    if (values === null) return null;
+    // empty fields keep their placeholder as written (e.g. braces in JSON text)
+    return { values: Object.fromEntries(Object.entries(values).filter(([, value]) => value !== '')) };
+}
+
 // Run SQL from editor and render results into #sql-results
 async function runSqlFromEditor() {
     const editor = globalThis.sqlAceEditor;
     if (!editor) return;
-    let sql = editor.getValue();
-    try {
-        const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
-        const headers = { 'Content-Type': 'application/json' };
-        if (csrftoken) {
-            headers['X-CSRFToken'] = csrftoken;
-        }
-        const resp = await fetch('/api/sql/resolve_subqueries', {
-            method: 'POST',
-            headers: headers,
-            body: JSON.stringify({ sql: sql })
-        });
-        if (resp.ok) {
-            sql = await resp.text();    
-        } else {
-            console.error(`Error resolving subqueries: `, resp.status);
-            document.getElementById('sql-results').innerHTML = `<div style="padding:8px;color:var(--text-danger);">${escapeHtml(await resp.text())}</div>`;
-            return;
-        }
-    } catch (e) {
-        console.error(`Error resolving subqueries:`, e);
-    }
-
-    const proceed = await warnIfDDL(sql);
-    if(!proceed) {
-        return;
-    }
+    const sql = await resolveSubqueries(editor.getValue());
+    if (sql === null) return;
 
     const successContainer = document.getElementById('sql-success');
     const resultsContainer = document.getElementById('sql-results');
     if (!resultsContainer) return;
+
+    // before the placeholders: the SQL of dropdowns [...] runs when they are loaded
+    const proceed = await warnIfDDL(sql);
+    if (!proceed) return;
+
+    let placeholders;
+    try {
+        placeholders = await askPlaceholderValues(sql);
+    } catch (err) {
+        console.error('Placeholder error', err);
+        showSqlStatus('error', `Fehler beim Ausführen der Abfrage: ${escapeHtml(err)}`);
+        return;
+    }
+    if (placeholders === null) return;
 
     // Hide success container at the start
     if (successContainer) {
@@ -214,14 +250,7 @@ async function runSqlFromEditor() {
 
     resultsContainer.innerHTML = '<div style="padding:8px;color:var(--text-secondary);">Ausführen…</div>';
     try {
-        const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
-        const headers = { 'Content-Type': 'application/json' };
-        if (csrftoken) headers['X-CSRFToken'] = csrftoken;
-        const resp = await fetch('/api/sql/run', {
-            method: 'POST',
-            headers: headers,
-            body: JSON.stringify({ sql: sql })
-        });
+        const resp = await postJson('/api/sql/run', { sql: sql, values: placeholders.values });
         if (!resp.ok) {
             const errorMsg = await parseErrorResponse(resp);
             showSqlStatus('error', `Fehler beim Ausführen der Abfrage: ${escapeHtml(errorMsg)}`);
@@ -247,7 +276,7 @@ function checkDDL(query) {
     if (typeof query !== 'string') {
         return false;
     }
-    const ddlPattern = /(^|;)\s*(CREATE|ALTER|DROP|TRUNCATE|RENAME)\b/i;
+    const ddlPattern = /(^|;|\[)\s*(CREATE|ALTER|DROP|TRUNCATE|RENAME)\b/i;
     return ddlPattern.test(query);
 }
 

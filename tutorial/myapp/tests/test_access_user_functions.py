@@ -12,7 +12,9 @@ import myapp.views.user_functions  # noqa: F401  (imported early, see test_acces
 from myapp.utils.directories import get_user_home_directory
 from myapp.utils.placeholders import (
     find_dropdowns,
+    fill_placeholders,
     find_inputs,
+    load_dropdowns,
     strip_dropdown_sql,
     substitute_placeholders,
 )
@@ -144,3 +146,71 @@ def test_execute_with_inputs_and_escaped_query_display(project):
     assert '&lt;b&gt;x&lt;/b&gt;' in content  # the admin view shows the query escaped
     assert '<b>x</b>' not in content
     assert '<br>FROM t' in content
+
+
+# --------------------------------------------------------------------------------------
+# Placeholders in the SQL IDE
+# --------------------------------------------------------------------------------------
+
+DROPDOWN_SQL = "SELECT name FROM t WHERE id = '{a}' AND name = {b}[SELECT id, name FROM t WHERE id <> '(x)' ORDER BY id]"
+JSON_TYPE = 'application/json'
+
+
+def test_fill_placeholders_strips_dropdown_sql_and_doubles_quotes():
+    sql = "SELECT '{a}', {b}[SELECT 1]"
+    assert fill_placeholders(sql, {'a': "O'B", 'b': '5'}) == "SELECT 'O''B', 5"
+
+
+def test_load_dropdowns_deduplicates_and_formats_options(project):
+    student, _ = project
+    sql = "{x}[SELECT id, name FROM t WHERE id <> '(x)' ORDER BY id] {x}[SELECT 1]"
+    assert load_dropdowns(sql, student.username) == [{
+        'name': 'x',
+        'options': [{'value': "O'Brien", 'label': "O'Brien, Irish"}, {'value': 'a,b', 'label': 'a,b, Comma'}],
+    }]
+
+
+def test_api_placeholders_returns_inputs_and_dropdowns(project):
+    student, _ = project
+    response = client_for(student).post('/api/sql/placeholders', {'sql': DROPDOWN_SQL}, content_type=JSON_TYPE)
+    assert response.status_code == 200
+    data = response.json()
+    assert data['inputs'] == ['a']
+    assert [d['name'] for d in data['dropdowns']] == ['b']
+    assert data['dropdowns'][0]['options'][0] == {'value': "O'Brien", 'label': "O'Brien, Irish"}
+
+
+def test_api_placeholders_refused_for_db_user(project):
+    student, _ = project
+    db_user = User.objects.create_user(username='gruppe1_anna', password='x')
+    response = client_for(db_user).post('/api/sql/placeholders', {'sql': 'SELECT 1'}, content_type=JSON_TYPE)
+    assert response.status_code != 200
+
+
+def test_api_placeholders_invalid_dropdown_sql_returns_400(project):
+    student, _ = project
+    response = client_for(student).post('/api/sql/placeholders', {'sql': 'SELECT {a}[SELECT * FROM missing]'}, content_type=JSON_TYPE)
+    assert response.status_code == 400
+    assert 'no such table: missing' in response.json()['error']
+
+
+def test_api_placeholders_invalid_json_returns_generic_500(project):
+    student, _ = project
+    response = client_for(student).post('/api/sql/placeholders', 'kein json', content_type=JSON_TYPE)
+    assert response.status_code == 500
+    assert response.json()['error'] == 'Interner Fehler beim Lesen der Platzhalter.'
+
+
+def test_api_run_sql_substitutes_values(project):
+    student, _ = project
+    c = client_for(student)
+    response = c.post('/api/sql/run', {'sql': DROPDOWN_SQL, 'values': {'a': 'a,b', 'b': "'Comma'"}}, content_type=JSON_TYPE)
+    assert response.status_code == 200
+    assert response.json()['result'] == [['Comma']]
+
+
+def test_api_run_sql_without_values_is_unchanged(project):
+    student, _ = project
+    response = client_for(student).post('/api/sql/run', {'sql': "SELECT '{a}' AS a"}, content_type=JSON_TYPE)
+    assert response.status_code == 200
+    assert response.json()['result'] == [['{a}']]

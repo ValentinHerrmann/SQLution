@@ -36,15 +36,17 @@ SQLution - SQL IDE
         <div id="editor-results" class="sql-editor-results">
             <div class="sql-editor">
                 <div id="editor" data-user="{{ user_name }}" class="sql-ace"></div>
-                <div class="sql-editor-tools">
-                    <span class="sql-file-name"><i class="far fa-file-alt" aria-hidden="true"></i> <span id="current-file-name"></span></span>
-                    <button type="button" id="run-sql-btn" class="btn btn-primary btn-sm" title="Ausführen (Strg+Enter)"><i class="fas fa-play" aria-hidden="true"></i> Ausführen</button>
-                    <button type="button" id="save-sql-btn" class="btn btn-outline-secondary btn-sm sql-icon-btn" title="Speichern (Strg+S)" aria-label="Speichern (Strg+S)"><i class="fas fa-save" aria-hidden="true"></i></button>
-                </div>
             </div>
             <button type="button" id="editor-splitter" class="sql-splitter sql-splitter-horizontal" aria-label="Höhe von Editor und Ergebnis ändern"></button>
             <div class="sql-results-card">
-                <output id="sql-success" class="sql-status" style="display:none;"></output>
+                <div class="sql-results-head">
+                    <div class="sql-editor-tools">
+                        <span class="sql-file-name"><i class="far fa-file-alt" aria-hidden="true"></i> <span id="current-file-name"></span></span>
+                        <button type="button" id="run-sql-btn" class="btn btn-primary btn-sm" title="Ausführen (Strg+Enter)"><i class="fas fa-play" aria-hidden="true"></i> Ausführen</button>
+                        <button type="button" id="save-sql-btn" class="btn btn-outline-secondary btn-sm sql-icon-btn" title="Speichern (Strg+S)" aria-label="Speichern (Strg+S)"><i class="fas fa-save" aria-hidden="true"></i></button>
+                    </div>
+                    <output id="sql-success" class="sql-status" style="display:none;"></output>
+                </div>
                 <!-- Container for AJAX-run results -->
                 <div id="sql-results" class="sql-results"></div>
             </div>

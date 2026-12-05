@@ -31,7 +31,8 @@ function createModal(config) {
     const modalContent = modal.querySelector('.modal-content');
     let resolved = false;
     
-    const safetyTimeout = setTimeout(() => {
+    // the placeholder dialog (getValue) has no time limit: filling in several fields can take a while
+    const safetyTimeout = config.getValue ? null : setTimeout(() => {
       if (!resolved) closeModal(config.field ? null : false);
     }, 60000);
     
@@ -48,13 +49,16 @@ function createModal(config) {
       modalContent.addEventListener('click', (e) => e.stopPropagation());
     }
     
-    // Attach button handlers ('Ok' of a dialog with a field returns the field's value)
+    // The value of 'Ok': config.getValue() if given (several fields), else the value of the field
+    const okValue = () => (config.getValue ? config.getValue() : config.field.value);
+
+    // Attach button handlers ('Ok' of a dialog with a field returns its value)
     config.handlers.forEach(handler => {
       const btn = document.getElementById(handler.id);
       btn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        closeModal(handler.result === true && config.field ? config.field.value : handler.result);
+        closeModal(handler.result === true && config.field ? okValue() : handler.result);
       });
     });
     
@@ -62,9 +66,9 @@ function createModal(config) {
     if (config.field) {
       modalContent.querySelector('p').after(config.field);
       config.field.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') closeModal(config.field.value);
+        if (e.key === 'Enter') closeModal(okValue());
       });
-      config.field.focus();
+      (config.field.querySelector('input, select') || config.field).focus();
     }
     
     // Handle clicking outside modal (a dialog with a field returns null, like 'Abbrechen')
@@ -155,8 +159,60 @@ function showSelectDialog(message, options, selected = '', iconClass = 'fas fa-f
   return showFieldDialog(message, select, iconClass, color);
 }
 
+// Dialog for the placeholders of a query: a text input per input name, a dropdown per dropdown
+// ([{name, options: [{value, label}]}]). Resolves to {name: value}, or null for 'Abbrechen'
+function showPlaceholderDialog(inputs, dropdowns) {
+  const container = document.createElement('div');
+  container.style.textAlign = 'left';
+  container.style.marginBottom = '20px';
+  const controls = {};
+  const addControl = (name, control) => {
+    const label = document.createElement('label');
+    label.textContent = name;
+    label.style.display = 'block';
+    control.className = 'form-control';
+    control.style.marginBottom = '10px';
+    container.append(label, control);
+    controls[name] = control;
+  };
+  for (const name of inputs) {
+    const input = document.createElement('input');
+    input.type = 'text';
+    addControl(name, input);
+  }
+  for (const dropdown of dropdowns) {
+    const select = document.createElement('select');
+    for (const option of dropdown.options) {
+      select.add(new Option(option.label, option.value));
+    }
+    addControl(dropdown.name, select);
+  }
+  const getValue = () => Object.fromEntries(Object.entries(controls).map(([name, control]) => [name, control.value]));
+
+  const modalId = 'customPlaceholderModal_' + Date.now();
+  const okId = modalId + '_ok';
+  const cancelId = modalId + '_cancel';
+  return createModal({
+    modalId: modalId,
+    message: 'Bitte Werte für die Platzhalter eingeben:',
+    iconClass: 'fas fa-edit',
+    color: 'var(--accent-warning)',
+    field: container,
+    getValue: getValue,
+    buttons: `
+      <button id="${okId}" class="btn btn-primary" style="margin-right: 10px; pointer-events: auto;">Ok</button>
+      <button id="${cancelId}" class="btn btn-secondary" style="pointer-events: auto;">Abbrechen</button>
+    `,
+    handlers: [
+      { id: okId, result: true },
+      { id: cancelId, result: null }
+    ]
+  });
+}
+
 // Make dialogs globally accessible
 globalThis.showConfirmDialog = showConfirmDialog;
 globalThis.showAlertDialog = showAlertDialog;
 globalThis.showInputDialog = showInputDialog;
 globalThis.showSelectDialog = showSelectDialog;
+globalThis.showPlaceholderDialog = showPlaceholderDialog;

@@ -439,21 +439,25 @@ footer {
 }
 
 /* Run/save buttons and file name float in the top-right corner of the editor */
+/* Head of the results card: file name and buttons on the left, status on the right (they never cover code) */
+.sql-results-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px 0;
+}
+
 .sql-editor-tools {
-  position: absolute;
-  top: 14px;
-  right: 18px;
-  z-index: 5;
+  flex: 0 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
-  max-width: calc(100% - 70px);
-  pointer-events: none;
 }
 
 .sql-editor-tools .btn {
   flex: none;
-  pointer-events: auto;
   border-radius: 999px;
   box-shadow: 0 1px 4px var(--shadow-medium);
 }
@@ -490,10 +494,10 @@ footer {
 
 /* Status message: a pill at the top of the results card */
 .sql-status {
-  flex: none;
-  max-height: 40%;
+  flex: 1;
+  min-width: 0;
+  max-height: 6.5rem;
   overflow-y: auto;
-  padding: 8px 12px 0;
   text-align: right;
   font-size: 0.85rem;
   line-height: 1.4;
