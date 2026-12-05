@@ -123,7 +123,16 @@ async function runSqlFromEditor() {
         if (resp.ok) {
             sql = await resp.text();    
         } else {
-        console.error(`Error resolving subqueries: `, resp.status);
+            console.error(`Error resolving subqueries: `, resp.status);
+            const resultsBox = document.getElementById('sql-results');
+            if (resultsBox) {
+                resultsBox.innerHTML = '';
+                const message = document.createElement('div');
+                message.style.cssText = 'padding:8px;color:var(--accent-danger);';
+                message.textContent = await resp.text();
+                resultsBox.appendChild(message);
+            }
+            return;
         }
     } catch (e) {
         console.error(`Error resolving subqueries:`, e);

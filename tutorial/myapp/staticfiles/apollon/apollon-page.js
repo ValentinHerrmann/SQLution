@@ -203,7 +203,9 @@ async function loadToDB() {
     return
   }
 
-  await saveDiagram(true)
+  if (!(await saveDiagram(true))) {
+    return
+  }
 
   let csrftoken = document.querySelector("[name=csrfmiddlewaretoken]").value
   let loaded = false
@@ -414,6 +416,7 @@ async function saveDiagramAndNavigate(targetHref) {
   } catch (err) {
     console.warn("Apollon navigation save failed", err)
   } finally {
+    apollonDirty = false // the user already decided, so no second prompt from beforeunload
     globalThis.location.href = targetHref
   }
 }
@@ -423,4 +426,12 @@ document.addEventListener("click", function (event) {
   if (!shouldInterceptApollonNavigation(anchor, event)) return
   event.preventDefault()
   void saveDiagramAndNavigate(anchor.href)
+})
+
+
+// Warn when closing/reloading the tab or typing a new address with unsaved changes.
+globalThis.addEventListener("beforeunload", function (event) {
+  if (!apollonDirty) return
+  event.preventDefault()
+  event.returnValue = ""
 })

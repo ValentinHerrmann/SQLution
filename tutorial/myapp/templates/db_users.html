@@ -28,7 +28,7 @@ SQLution - Nutzer & Freigaben
       <button id="db-users-help-close" class="help-overlay-close" aria-label="Overlay schließen">×</button>
       <h5><i class="fas fa-lightbulb"></i><span>Nutzer & Freigaben</span></h5>
       <ul>
-        <li>Nutzer anlegen: Gib einen Namen pro Zeile ein. Der Anmeldename ist <code>{{ login_prefix }}</code> + Name. Leerzeichen und Sonderzeichen (auch <code>_</code>) werden zu <code>-</code>.</li>
+        <li>Nutzer anlegen: Gib einen Namen pro Zeile ein. Der Anmeldename ist <code>{{ login_prefix }}</code> + Name. Der Name wird kleingeschrieben, ä/ö/ü/ß werden zu ae/oe/ue/ss, Leerzeichen und Sonderzeichen (auch <code>_</code>) zu <code>-</code>. Beispiel: „Jürgen Müller“ wird zu <code>{{ login_prefix }}juergen-mueller</code>.</li>
         <li>Ohne gemeinsames Passwort bekommt jeder Nutzer ein eigenes. Die Passwörter werden nur einmal angezeigt, lade sie herunter oder drucke sie aus.</li>
         <li>Wähle Nutzer in der Liste aus, um sie zu sperren, zu entsperren, ihre Passwörter zurückzusetzen oder sie zu löschen. Beim Zurücksetzen werden sie abgemeldet.</li>
         <li>Freigaben: Setze einen Haken, damit ein Nutzer eine SQL-Abfrage unter „Nutzerfunktionen“ sieht und ausführen darf. „Alle“ gilt auch für Nutzer, die du später anlegst. Speichere mit „Freigaben speichern“.</li>

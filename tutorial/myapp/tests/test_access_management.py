@@ -19,6 +19,7 @@ import myapp.views.files  # noqa: F401
 import myapp.views.user_functions  # noqa: F401
 from myapp.models import get_profile
 from myapp.utils import account_management as am
+from myapp.utils.api_utils import resolve_subqueries, strip_sql_comments
 from myapp.utils import db_users as du
 from myapp.utils import query_access as qa
 from myapp.utils.directories import get_user_home_directory
@@ -356,7 +357,7 @@ def test_category_prefix_hidden_on_buttons_and_matrix(student):
     content = c.get('/user_functions/').content.decode()
     assert '<h4>Kunden</h4>' in content
     assert '>Liste</a>' in content
-    assert '?file=Kunden - Liste"' in content
+    assert '?file=Kunden%20-%20Liste"' in content
 
     content = c.get('/db_users/').content.decode()
     assert '<td>Liste</td>' in content
@@ -545,3 +546,47 @@ def test_sql_ide_links_versioned_static_files(student):
     response = client_for(student).get('/sql_ide/')
     assert response.status_code == 200
     assert 'file_list.js?v=' in response.content.decode()
+
+
+# --------------------------------------------------------------------------------------
+# Included queries <<Name>>
+# --------------------------------------------------------------------------------------
+
+def test_included_query_loses_trailing_semicolon(student):
+    write_query(project_dir(student), 'Kunden', 'SELECT * FROM Kunden;\n')
+    sql = resolve_subqueries('SELECT * FROM (<<Kunden>>) WHERE ort = 1', student.username)
+    assert sql == 'SELECT * FROM (SELECT * FROM Kunden) WHERE ort = 1'
+
+
+def test_included_query_loses_comments(student):
+    write_query(project_dir(student), 'Kunden', 'SELECT * -- alle Spalten\nFROM Kunden /* Tabelle */\nWHERE name = \'a--b\'; -- Ende')
+    sql = resolve_subqueries('SELECT * FROM (<<Kunden>>) WHERE 1', student.username)
+    assert sql == "SELECT * FROM (SELECT *  FROM Kunden   WHERE name = 'a--b') WHERE 1"
+
+
+def test_strip_sql_comments_keeps_literals():
+    assert strip_sql_comments("SELECT '-- x', \"/* y */\", 'it''s -- z' -- c") == "SELECT '-- x', \"/* y */\", 'it''s -- z' "
+
+
+def test_included_query_name_with_parentheses(student):
+    write_query(project_dir(student), 'Kunden (alt)', 'SELECT 1')
+    assert resolve_subqueries('SELECT * FROM (<<Kunden (alt)>>)', student.username) == 'SELECT * FROM (SELECT 1)'
+
+
+def test_missing_included_query_is_shown_as_error_page(student):
+    write_query(project_dir(student), 'Kaputt', 'SELECT * FROM (<<Gibtsnicht>>)')
+    c = client_for(student)
+
+    response = c.get('/user_functions/execute/?file=Kaputt')
+    assert response.status_code == 200
+    assert "Eingebundene SQL-Datei &#x27;Gibtsnicht.sql&#x27; nicht gefunden." in response.content.decode()
+
+    response = c.post('/api/sql/resolve_subqueries', data=json.dumps({'sql': '<<Gibtsnicht>>'}), content_type='application/json')
+    assert response.status_code == 400
+    assert 'Gibtsnicht.sql' in response.content.decode()
+
+
+def test_query_link_is_url_encoded(student):
+    write_query(project_dir(student), 'Kunden & Lieferanten - Liste')
+    content = client_for(student).get('/user_functions/').content.decode()
+    assert '?file=Kunden%20%26%20Lieferanten%20-%20Liste"' in content

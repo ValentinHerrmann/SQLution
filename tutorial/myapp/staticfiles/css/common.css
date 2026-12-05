@@ -71,9 +71,10 @@
 
 /* Close button for help overlay */
 .help-overlay-close {
-  position: absolute;
-  top: 6px;
-  right: 8px;
+  position: sticky;
+  top: 0;
+  float: right;
+  margin: -6px -4px 0 8px;
   border: none;
   background: transparent;
   color: var(--text-primary);
