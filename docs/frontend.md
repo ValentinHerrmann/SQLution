@@ -29,7 +29,7 @@ Im SQL-Editor (SQL IDE) gibt es den Bereich **"Frontend (Website)"**. Dort legst
 Deine Website darf **kein freies SQL** ausführen. Sie darf nur **gespeicherte Abfragen** ausführen, die du in der SQL-IDE angelegt hast.
 
 - Als Projekt-Admin darfst du alle Abfragen deines Projekts ausführen.
-- **Datenbank-Nutzer** dürfen nur Abfragen ausführen, die der Projekt-Admin für sie **freigegeben** hat. Die Freigabe funktioniert wie bei den Nutzerfunktionen (Bereich "Nutzer", Datei `_zugriff.json`).
+- **Datenbank-Nutzer** dürfen nur Abfragen ausführen, die der Projekt-Admin für sie **freigegeben** hat. Die Freigabe funktioniert wie bei den Nutzerfunktionen (Seite "Nutzer & Freigaben").
 - Platzhalter in Abfragen werden über `values` befüllt:
   - `{eingabe}` ist ein Textfeld.
   - `{name}[SELECT ...]` ist ein Dropdown, dessen Optionen aus dem SQL kommen.
@@ -59,10 +59,10 @@ Liste aller Abfragen, die du ausführen darfst.
 Infos zu einer Abfrage. Den Namen musst du **URL-encoden** (`encodeURIComponent`).
 
 ```json
-{"inputs": ["stadt"], "dropdowns": [{"name": "kategorie", "options": ["A", "B"]}]}
+{"inputs": ["stadt"], "dropdowns": [{"name": "kategorie", "options": [{"value": "1", "label": "1, Obst"}]}]}
 ```
 
-`inputs` sind die Textfelder. `dropdowns` enthält pro Dropdown den `name` und die `options`, die das Dropdown-SQL liefert.
+`inputs` sind die Textfelder. `dropdowns` enthält pro Dropdown den `name` und die `options`, die das Dropdown-SQL liefert. Jede Option hat einen `value` (erste Spalte, wird eingesetzt) und ein `label` (alle Spalten, zum Anzeigen).
 
 ### `POST /api/query/run`
 
@@ -84,7 +84,7 @@ Antwort:
 |------|-----------|
 | 200 | Alles ok |
 | 400 | SQL-Fehler (`error` ist gefüllt) |
-| 403 | Nicht freigegeben bzw. keine Berechtigung |
+| 403 | Nicht freigegeben bzw. keine Berechtigung (als Datenbank-Nutzer auch, wenn es die Abfrage gar nicht gibt) |
 | 404 | Die Abfrage gibt es nicht |
 
 ### CSRF-Schutz bei POST
@@ -205,7 +205,8 @@ async function loadInfo() {
     select.dataset.name = dropdown.name
     for (const opt of dropdown.options) {
       const option = document.createElement('option')
-      option.textContent = opt
+      option.value = opt.value
+      option.textContent = opt.label
       select.appendChild(option)
     }
     label.appendChild(select)
@@ -340,7 +341,7 @@ Denk daran, die Abfrage für Datenbank-Nutzer freizugeben, wenn auch sie damit D
 | Problem | Was tun? |
 |---------|----------|
 | **Nichts passiert** | Öffne die Browser-Konsole (**F12**, Reiter "Konsole" und "Netzwerk"). Dort stehen JavaScript-Fehler und die Antworten des Servers. |
-| **403** bei einer Abfrage | Die Abfrage ist für deinen Account nicht freigegeben. Der Projekt-Admin muss sie unter "Nutzer" freigeben. |
+| **403** bei einer Abfrage | Die Abfrage ist für deinen Account nicht freigegeben (oder der Name ist falsch geschrieben). Der Projekt-Admin muss sie unter "Nutzer & Freigaben" freigeben. |
 | **403 "CSRF verification failed"** | Der Header `X-CSRFToken` fehlt oder ist falsch. Prüfe `getCookie('csrftoken')`. Lade die Seite neu, falls das Cookie fehlt. |
 | **404** | Den Abfrage-Namen gibt es nicht. Prüfe Schreibweise, Leerzeichen und Ordner (`Ordner/Name`) und nutze `encodeURIComponent` bei `/info`. |
 | **400** | SQL-Fehler. Der Text steht in `error`. Teste die Abfrage zuerst in der SQL-IDE. |
