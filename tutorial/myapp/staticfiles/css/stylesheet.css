@@ -561,6 +561,26 @@ footer {
   overflow: hidden;
 }
 
+/* Frontend files (HTML, CSS, JS ...) have no SQL tools: the editor takes the height, only the file bar stays */
+.frontend-mode #run-sql-btn,
+.frontend-mode #sql-results,
+.frontend-mode #sql-success,
+.frontend-mode #editor-splitter,
+.frontend-mode #tab-vorlagen,
+.frontend-mode #pane-vorlagen {
+  display: none;
+}
+
+.frontend-mode .sql-editor {
+  flex: 1;
+}
+
+.frontend-mode .sql-results-card {
+  flex: none;
+  min-height: 0;
+  padding-bottom: 8px;
+}
+
 .sql-results {
   flex: 1;
   min-height: 0;
