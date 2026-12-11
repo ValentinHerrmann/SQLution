@@ -61,7 +61,7 @@ const FRONTEND_STARTER = `<!DOCTYPE html>
       ziel.replaceChildren(table);
     }
 
-    ladeAbfrage('Kunden - Liste').then(zeigeTabelle);
+    ladeAbfrage('Kunden/Liste').then(zeigeTabelle);
   </script>
 </body>
 </html>

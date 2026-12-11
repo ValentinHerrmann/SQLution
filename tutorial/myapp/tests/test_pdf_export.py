@@ -17,6 +17,7 @@ if project_root not in sys.path:
 
 from myapp.utils.pdf_export import build_result_pdf, pdf_filename
 from myapp.views import user_functions
+from myapp.utils import saved_queries
 
 
 class TestBuildResultPdf:
@@ -72,10 +73,10 @@ class TestUserFunctionsExportView:
         # Patch every helper explicitly: other test modules replace myapp.utils.* with stubs in sys.modules
         with patch.object(user_functions, 'get_user_directory', return_value=str(user_dir) + '/', create=True), \
              patch.object(user_functions, 'get_user_suffix', return_value='', create=True), \
-             patch.object(user_functions, 'fullpath', side_effect=os.path.join, create=True), \
+             patch.object(saved_queries, 'fullpath', side_effect=os.path.join, create=True), \
              patch.object(user_functions, 'remove_nones_from_sqlresult', side_effect=lambda r: list(r), create=True), \
-             patch.object(user_functions, 'runSql', side_effect=fake_run_sql, create=True), \
-             patch.object(user_functions, 'resolve_subqueries', side_effect=lambda sql, username: sql, create=True):
+             patch.object(saved_queries, 'runSql', side_effect=fake_run_sql, create=True), \
+             patch.object(saved_queries, 'resolve_subqueries', side_effect=lambda sql, username: sql, create=True):
             yield RequestFactory(), user
 
     def test_get_export_without_inputs_returns_pdf(self, setup):

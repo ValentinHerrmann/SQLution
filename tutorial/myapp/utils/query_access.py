@@ -22,6 +22,7 @@ from contextlib import contextmanager
 
 from myapp.utils.sqlite_connector import DB_FILE, backup_db
 from myapp.utils.directories import USER_DB_ROOT, fullpath, sqllock_get, sqllock_release
+from myapp.utils.frontend_files import FRONTEND_FOLDER
 
 ACCESS_FILE = '_zugriff.json'
 ALL = '*'
@@ -29,7 +30,7 @@ SQL_EXT = '.sql'
 BACKUP_EXT = '.sql_bak'
 FOLDER_SEP = '/'
 DELETED_SUFFIX = '_deleted'  # a deleted folder is kept as '<name>_deleted'
-HIDDEN_FOLDERS = ('SQL-Dump',)  # folders in a project that never hold queries
+HIDDEN_FOLDERS = ('SQL-Dump', FRONTEND_FOLDER)  # folders in a project that never hold queries
 FOLDERS_MARKER = '_ordner'  # empty file: the project is already converted to folders
 
 

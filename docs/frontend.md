@@ -21,7 +21,7 @@ Im SQL-Editor (SQL IDE) gibt es den Bereich **"Frontend (Website)"**. Dort legst
 
 - `https://sqlution.de/frontend/` zeigt deine `index.html`.
 - Andere Dateien findest du unter `/frontend/<pfad>`, z. B. `/frontend/css/style.css`.
-- Im Editor gibt es den Button **"Website öffnen"**.
+- Im SQL-Editor öffnet der Button mit der Weltkugel (🌐, "Website öffnen") deine Website in einem neuen Tab.
 - Relative Links funktionieren: `<link rel="stylesheet" href="css/style.css">`.
 
 ## 4. Woher kommen die Daten?
@@ -34,9 +34,9 @@ Deine Website darf **kein freies SQL** ausführen. Sie darf nur **gespeicherte A
   - `{eingabe}` ist ein Textfeld.
   - `{name}[SELECT ...]` ist ein Dropdown, dessen Optionen aus dem SQL kommen.
   - Der Wert wird genau so in das SQL eingesetzt. Bei Text musst du darum selbst Anführungszeichen setzen: `'{stadt}'`. Bei Zahlen nicht: `{id}`. Ein `'` im eingegebenen Text wird automatisch verdoppelt.
-- Abfrage-Namen können `Kunden - Liste` (Kategorie - Name) lauten oder, in Ordnern, `Ordner/Name`.
+- Abfrage-Namen sind so geschrieben, wie sie im SQL-Editor heißen: `Liste`, oder in einem Ordner `Ordner/Name` (z. B. `Kunden/Liste`). Welche Namen es gibt, liefert `/api/query/list`.
 
-Beispiel einer gespeicherten Abfrage mit Platzhalter (Name: `Kunden - Nach Stadt`):
+Beispiel einer gespeicherten Abfrage mit Platzhalter (Name: `Kunden/Nach Stadt`):
 
 ```sql
 SELECT id, name FROM kunde WHERE stadt = '{stadt}';
@@ -51,7 +51,7 @@ Alle Antworten sind JSON. Die Website läuft auf derselben Domain wie SQLution. 
 Liste aller Abfragen, die du ausführen darfst.
 
 ```json
-{"queries": [{"name": "Kunden - Liste", "category": "Kunden", "label": "Liste"}]}
+{"queries": [{"name": "Kunden/Liste", "category": "Kunden", "label": "Liste"}]}
 ```
 
 ### `GET /api/query/info?name=<name>`
@@ -69,7 +69,7 @@ Infos zu einer Abfrage. Den Namen musst du **URL-encoden** (`encodeURIComponent`
 Führt die Abfrage aus. Body:
 
 ```json
-{"name": "Kunden - Liste", "values": {"stadt": "Berlin"}}
+{"name": "Kunden/Liste", "values": {"stadt": "Berlin"}}
 ```
 
 Antwort:
@@ -320,7 +320,7 @@ await fetch('/api/query/run', {
     'X-CSRFToken': getCookie('csrftoken'),
   },
   body: JSON.stringify({
-    name: 'Kunden - Neuen Kunden anlegen',
+    name: 'Kunden/Neuen Kunden anlegen',
     values: { name: 'Max', stadt: 'Berlin' },
   }),
 })
