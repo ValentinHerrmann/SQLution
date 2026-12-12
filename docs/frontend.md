@@ -1,24 +1,28 @@
 # Eigene Website mit SQLution bauen
 
-Du kannst für dein Projekt eine **eigene Website** mit HTML, CSS und JavaScript bauen. Die Daten holt sie sich aus deinen gespeicherten Abfragen.
+Du kannst für dein Projekt **eigene Websites** mit HTML, CSS und JavaScript bauen. Ein Projekt kann mehrere Websites haben, jede in ihrem eigenen Ordner. Die Daten holt sie sich aus deinen gespeicherten Abfragen.
 
 ## 1. Wer darf was?
 
-- Die Website baut der Account `<projekt>_admin`.
+- Die Websites baut der Account `<projekt>_admin`.
 - Öffnen können sie nur Accounts desselben Projekts: `<projekt>_admin` und die Datenbank-Nutzer `<projekt>_<name>`.
+- Der Projekt-Admin legt auf der Seite **"Nutzer & Freigaben"** im Bereich **"Websites"** fest, wer welche Website sehen darf (wie bei den Abfragen). Unterseiten, CSS, JS und Bilder einer Website haben dieselbe Freigabe wie die Website.
 
-## 2. Dateien anlegen und aufrufen
+## 2. Websites und Dateien anlegen
 
-- Im SQL-Editor gibt es den Bereich **"Frontend (Website)"**. Erlaubt sind `.html`, `.css`, `.js`, `.json` und `.txt`, auch in Unterordnern (z. B. `css/style.css`).
-- Bilder kannst du nicht im Editor anlegen. Leg sie in der Projekt-ZIP in den Ordner `~website/` und importiere die ZIP. Die Website ist auch im ZIP-Export enthalten.
-- `https://sqlution.de/website/` zeigt deine `index.html`, andere Dateien liegen unter `/website/<pfad>`. Relative Links wie `href="css/style.css"` funktionieren.
-- Der Button mit der Weltkugel im SQL-Editor öffnet die Website in einem neuen Tab.
+- Im SQL-Editor gibt es den Bereich **"Frontend (Website)"**. Mit **"+"** legst du eine neue Website an. Der Name darf kein `/` enthalten und nicht mit `.` oder `~` beginnen. SQLution legt darin eine Start-`index.html` an.
+- In einer Website fügst du mit dem **"+"**-Button Dateien hinzu. Erlaubt sind `.html`, `.css`, `.js`, `.json` und `.txt`, auch in Unterordnern (z. B. `css/style.css`).
+- Jede Website hat einen Button mit der Weltkugel zum Öffnen sowie Buttons zum Umbenennen und Löschen.
+- Bilder kannst du nicht im Editor anlegen. Leg sie in der Projekt-ZIP im Ordner `~website/<name>/` ab und importiere die ZIP. Die Websites sind auch im ZIP-Export enthalten.
+- `https://sqlution.de/website/<name>/` zeigt die `index.html` der Website. Unterseiten und Dateien liegen unter `/website/<name>/<pfad>`. Relative Links wie `href="css/style.css"` funktionieren.
+- `https://sqlution.de/website/` zeigt alle Websites, die du öffnen darfst.
+- In der oberen Navigation heißt der Eintrag **"Website"**, wenn du genau eine Website öffnen darfst, sonst **"Websites"**. Wenn du genau eine Website öffnen darfst, landest du nach dem Login direkt auf ihr.
 
 ## 3. Woher kommen die Daten?
 
 Die Website führt **nur gespeicherte Abfragen** aus, kein freies SQL.
 
-- Datenbank-Nutzer dürfen nur Abfragen ausführen, die für sie freigegeben sind (wie bei den Nutzerfunktionen).
+- Datenbank-Nutzer dürfen nur Abfragen ausführen, die für sie freigegeben sind (wie bei den Nutzerfunktionen). Website und Abfragen werden **getrennt** freigegeben. Ein Nutzer braucht beides.
 - Der Name einer Abfrage ist der Name aus dem SQL-Editor, z. B. `Kunden/Liste`.
 - Platzhalter funktionieren wie in den Nutzerfunktionen. Ihre Werte schickst du in `values` mit.
 - Auch schreibende Abfragen (INSERT, UPDATE, DELETE) rufst du so auf.
@@ -87,7 +91,7 @@ Nach **30 Minuten ohne Aktivität** läuft die Sitzung ab. Dann leitet der Serve
 
 ```js
 if (response.redirected) {
-  location.href = '/accounts/login/?next=/website/'
+  location.href = '/accounts/login/?next=' + encodeURIComponent(location.pathname)
 }
 ```
 
@@ -143,7 +147,7 @@ function getCookie(name) {
 
 function redirectIfLoggedOut(response) {
   if (response.redirected) {
-    location.href = '/accounts/login/?next=/website/'
+    location.href = '/accounts/login/?next=' + encodeURIComponent(location.pathname)
     return true
   }
   return false
@@ -296,6 +300,7 @@ th {
 |---------|----------|
 | **Nichts passiert** | Browser-Konsole öffnen (**F12**, Reiter "Konsole" und "Netzwerk"). Dort stehen JavaScript-Fehler und die Antworten des Servers. |
 | **403 "CSRF verification failed"** | Der Header `X-CSRFToken` fehlt oder ist falsch. Seite neu laden, falls das Cookie fehlt. |
+| **403 beim Öffnen der Website** | Die Website ist für deinen Account nicht freigegeben. Frag deinen Projekt-Admin. |
 | **403** bei einer Abfrage | Die Abfrage ist für deinen Account nicht freigegeben oder der Name ist falsch geschrieben. |
 | **404** | Die Abfrage gibt es nicht. `encodeURIComponent` bei `/info` nicht vergessen. |
 | **400** | SQL-Fehler, der Text steht in `error`. Teste die Abfrage im SQL-Editor. |
