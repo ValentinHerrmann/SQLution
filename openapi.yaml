@@ -31,6 +31,10 @@ tags:
     description: Endpoints for discovering available API routes
   - name: SQL Files
     description: Manage SQL query files
+  - name: Frontend Files
+    description: Manage the own HTML/CSS/JS frontend of a project (db-admin only), served at /frontend/
+  - name: Query API
+    description: Run saved queries from the project frontend (db-admin and db-users; not for global or group admins)
   - name: SQL Execution
     description: Execute SQL queries
   - name: Database Management
@@ -206,6 +210,288 @@ paths:
                 example: "File deleted successfully"
         '500':
           description: Error deleting file
+
+  /api/frontend/list:
+    get:
+      tags:
+        - Frontend Files
+      summary: List frontend files
+      description: Relative paths of all files in the frontend folder of the project (db-admin only)
+      operationId: listFrontendFiles
+      security:
+        - sessionAuth: []
+      responses:
+        '200':
+          description: List of files
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  files:
+                    type: array
+                    items:
+                      type: string
+                    example: ["index.html", "css/style.css"]
+
+  /api/frontend/{path}:
+    parameters:
+      - name: path
+        in: path
+        required: true
+        description: Relative path in the frontend folder (.html, .css, .js, .json, .txt; no dotfiles, no '..')
+        schema:
+          type: string
+          example: "css/style.css"
+    get:
+      tags:
+        - Frontend Files
+      summary: Get a frontend file
+      operationId: getFrontendFile
+      security:
+        - sessionAuth: []
+      responses:
+        '200':
+          description: File content. The header X-File-Version holds the version for POST.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '400':
+          description: Invalid path
+        '404':
+          description: File not found
+    put:
+      tags:
+        - Frontend Files
+      summary: Create a frontend file
+      operationId: createFrontendFile
+      security:
+        - sessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - content
+              properties:
+                content:
+                  type: string
+      responses:
+        '200':
+          description: File saved (header X-File-Version)
+        '400':
+          description: Invalid path or body
+        '409':
+          description: File already exists
+    post:
+      tags:
+        - Frontend Files
+      summary: Save a frontend file
+      description: Saves the file; with a version that is not the current one the request is refused unless force is true
+      operationId: saveFrontendFile
+      security:
+        - sessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - content
+              properties:
+                content:
+                  type: string
+                version:
+                  type: string
+                  description: Version (X-File-Version) the edit is based on
+                force:
+                  type: boolean
+      responses:
+        '200':
+          description: File saved (header X-File-Version)
+        '400':
+          description: Invalid path or body
+        '409':
+          description: File was changed meanwhile
+    delete:
+      tags:
+        - Frontend Files
+      summary: Delete a frontend file
+      operationId: deleteFrontendFile
+      security:
+        - sessionAuth: []
+      responses:
+        '200':
+          description: File deleted
+        '400':
+          description: Invalid path
+        '404':
+          description: File not found
+
+  /frontend/{path}:
+    get:
+      tags:
+        - Frontend Files
+      summary: Serve a frontend file
+      description: Serves a file of the own project's frontend; /frontend/ serves index.html. Also images (.svg .png .jpg .jpeg .gif .webp .ico). Sent with X-Content-Type-Options nosniff.
+      operationId: serveFrontendFile
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: path
+          in: path
+          required: true
+          schema:
+            type: string
+            example: "index.html"
+      responses:
+        '200':
+          description: File content
+        '403':
+          description: Global admin, group admin or review mode
+        '404':
+          description: File not found or path not allowed
+
+  /api/query/list:
+    get:
+      tags:
+        - Query API
+      summary: List runnable saved queries
+      description: The db-admin sees all queries, a db-user the released ones
+      operationId: listQueries
+      security:
+        - sessionAuth: []
+      responses:
+        '200':
+          description: Queries
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  queries:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name:
+                          type: string
+                          example: "Kunden/Liste"
+                        category:
+                          type: string
+                          example: "Kunden"
+                        label:
+                          type: string
+                          example: "Liste"
+        '403':
+          description: Global admin, group admin or review mode
+
+  /api/query/info:
+    get:
+      tags:
+        - Query API
+      summary: Placeholders of a saved query
+      operationId: queryInfo
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: name
+          in: query
+          required: true
+          schema:
+            type: string
+            example: "Kunden/Liste"
+      responses:
+        '200':
+          description: Free input fields and dropdowns
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  inputs:
+                    type: array
+                    items:
+                      type: string
+                    example: ["Name"]
+                  dropdowns:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name:
+                          type: string
+                        options:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              value:
+                                type: string
+                              label:
+                                type: string
+        '400':
+          description: Included query missing or nested too deep
+        '403':
+          description: Not allowed (query not released, or global admin, group admin, review mode)
+        '404':
+          description: Query not found
+
+  /api/query/run:
+    post:
+      tags:
+        - Query API
+      summary: Run a saved query
+      operationId: runQuery
+      security:
+        - sessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                  example: "Kunden/Liste"
+                values:
+                  type: object
+                  additionalProperties:
+                    type: string
+                  example: {"Name": "Anna"}
+      responses:
+        '200':
+          description: Result (BLOB values are sent as "<n Bytes>")
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  columns:
+                    type: array
+                    items:
+                      type: string
+                  rows:
+                    type: array
+                    items:
+                      type: array
+                      items: {}
+                  error:
+                    type: string
+                    example: ""
+        '400':
+          description: SQL error or invalid body (error holds the message)
+        '403':
+          description: Query not released for this db-user (logged in the audit log), or global admin, group admin, review mode
+        '404':
+          description: Query not found
 
   /api/sql/list:
     get:

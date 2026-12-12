@@ -3,14 +3,20 @@ import sqlite3
 from django.http import HttpResponse, JsonResponse
 from django.urls import get_resolver
 from myapp.utils.decorators import is_db_admin, is_global_admin
+from myapp.utils.roles import can_use_frontend
+from myapp.utils.audit import log_audit_event
 from django.contrib.auth.decorators import login_required,user_passes_test
-from myapp.utils.directories import get_user_directory, sqllock_get, sqllock_release
-from myapp.utils import api_utils, query_access
+from myapp.utils.directories import get_user_directory, get_user_suffix, sqllock_get, sqllock_release
+from myapp.utils import api_utils, frontend_files, query_access, saved_queries
 from myapp.utils.placeholders import fill_placeholders, find_inputs, load_dropdowns
 from django.views.decorators.http import require_http_methods
 
 MSG_BUSY = "Server busy, please try again"
 NO_DIAGRAM_SAVED = "Kein Diagramm gespeichert."
+MSG_INVALID_PATH = "Invalid file path"
+MSG_NO_QUERY = "Query not found"
+MSG_BAD_BODY = "Invalid request body"
+AUDIT_FORBIDDEN_QUERY = 'FORBIDDEN_QUERY'
 
 
 def _read_diagram_response(user_dir: str, filename: str) -> HttpResponse:
@@ -306,3 +312,167 @@ def api_resolve_subqueries(request) -> HttpResponse:
     except Exception as e:
         print(f"{timestamp()}Error in resolve_subqueries: {e}")
         return HttpResponse("Internal error while resolving subqueries", status=500)
+
+
+# --------------------------------------------------------------------------------------
+# Files of the project frontend (db-admin only)
+# --------------------------------------------------------------------------------------
+
+def _frontend_response(content: str, user_dir: str, path: str) -> HttpResponse:
+    response = HttpResponse(content, content_type="text/plain; charset=utf-8", status=200)
+    response['X-File-Version'] = frontend_files.file_version(user_dir, path)
+    return response
+
+
+def _frontend_save(request, user_dir: str, path: str) -> HttpResponse:
+    """PUT creates (409 if it exists), POST saves (409 if the file was changed meanwhile unless 'force')."""
+    try:
+        body = json.loads(request.body.decode('utf-8'))
+        content = body['content']
+    except (ValueError, KeyError, TypeError):
+        return HttpResponse(MSG_BAD_BODY, status=400)
+    if not isinstance(content, str):
+        return HttpResponse("content must be a string", status=400)
+    current_version = frontend_files.file_version(user_dir, path)
+    if request.method == "PUT" and current_version:
+        return HttpResponse("File already exists", status=409)
+    if (request.method == "POST" and current_version and 'version' in body
+            and body['version'] != current_version and not body.get('force')):
+        return HttpResponse("File was changed meanwhile", status=409)
+    frontend_files.save_text(user_dir, path, content)
+    response = HttpResponse("File saved successfully", status=200)
+    response['X-File-Version'] = frontend_files.file_version(user_dir, path)
+    return response
+
+
+def _frontend_handle(request, user_dir: str, path: str) -> HttpResponse:
+    if request.method in ("PUT", "POST"):
+        return _frontend_save(request, user_dir, path)
+    if request.method == "GET":
+        try:
+            return _frontend_response(frontend_files.read_text(user_dir, path), user_dir, path)
+        except FileNotFoundError:
+            return HttpResponse("File not found", status=404)
+    if frontend_files.delete_file(user_dir, path):
+        return HttpResponse("File deleted successfully", status=200)
+    return HttpResponse("File not found", status=404)
+
+
+@require_http_methods(['GET'])
+@login_required
+@user_passes_test(is_db_admin)
+def api_frontend_list(request) -> HttpResponse:
+    """List the files of the project frontend."""
+    return JsonResponse({'files': frontend_files.list_files(get_user_directory(request.user.username))})
+
+
+@require_http_methods(['GET', 'POST', 'PUT', 'DELETE'])
+@login_required
+@user_passes_test(is_db_admin)
+def api_frontend(request, filename: str) -> HttpResponse:
+    """GET reads, PUT creates (409 if it exists), POST saves (409 if the file was changed meanwhile), DELETE removes a frontend file."""
+    user_dir = get_user_directory(request.user.username)
+    try:
+        frontend_files.check_path(filename)
+    except ValueError:
+        return HttpResponse(MSG_INVALID_PATH, status=400)
+    try:
+        sqllock_get(user_dir)
+    except TimeoutError:
+        return HttpResponse(MSG_BUSY, status=503)
+    try:
+        return _frontend_handle(request, user_dir, filename)
+    except Exception as e:
+        print(f"Error in api_frontend: {e}")
+        return HttpResponse("Unknown request", status=500)
+    finally:
+        sqllock_release(user_dir)
+
+
+# --------------------------------------------------------------------------------------
+# Query API for the project frontend (db-admin and db-users of the project)
+# --------------------------------------------------------------------------------------
+
+def _json_value(value):
+    """SQLite values as JSON values (BLOBs are not sent)."""
+    return f"<{len(value)} Bytes>" if isinstance(value, bytes) else value
+
+
+def _query_forbidden(request, name: str) -> HttpResponse:
+    log_audit_event(request.user, AUDIT_FORBIDDEN_QUERY, request, f"Abfrage {name}")
+    return JsonResponse({'error': 'Forbidden'}, status=403)
+
+
+def _query_context(request, name):
+    """(user_dir, error response) for a query of the viewer; name None = no specific query."""
+    if not can_use_frontend(request.user):
+        return None, JsonResponse({'error': 'Forbidden'}, status=403)
+    user_dir = get_user_directory(request.user.username)
+    if name is None:
+        return user_dir, None
+    try:
+        query_access.check_name(name)
+    except ValueError:
+        return None, JsonResponse({'error': MSG_NO_QUERY}, status=404)
+    if not saved_queries.may_see(user_dir, get_user_suffix(request.user.username), name):
+        return None, _query_forbidden(request, name)
+    return user_dir, None
+
+
+@require_http_methods(['GET'])
+@login_required
+def api_query_list(request) -> HttpResponse:
+    """The saved queries the account may run: {'queries': [{'name', 'category', 'label'}]}."""
+    user_dir, error = _query_context(request, None)
+    if error:
+        return error
+    queries = []
+    for name in saved_queries.list_for_viewer(user_dir, get_user_suffix(request.user.username)):
+        category, label = query_access.split_category(name)
+        queries.append({'name': name, 'category': category, 'label': label})
+    return JsonResponse({'queries': queries})
+
+
+@require_http_methods(['GET'])
+@login_required
+def api_query_info(request) -> HttpResponse:
+    """The placeholders of a saved query: {'inputs': [...], 'dropdowns': [...]}."""
+    name = request.GET.get('name', '')
+    user_dir, error = _query_context(request, name)
+    if error:
+        return error
+    try:
+        return JsonResponse(saved_queries.query_info(user_dir, request.user.username, name))
+    except FileNotFoundError:
+        return JsonResponse({'error': MSG_NO_QUERY}, status=404)
+    except saved_queries.SUBQUERY_ERRORS as e:
+        return JsonResponse({'error': api_utils.subquery_error_message(e)}, status=400)
+
+
+def _run_values(body) -> dict:
+    values = body.get('values', {})
+    if not isinstance(values, dict):
+        raise ValueError(MSG_BAD_BODY)
+    return {str(key): '' if val is None else str(val) for key, val in values.items()}
+
+
+@require_http_methods(['POST'])
+@login_required
+def api_query_run(request) -> HttpResponse:
+    """Run a saved query: body {'name', 'values': {placeholder: value}} -> {'columns', 'rows', 'error'}."""
+    try:
+        body = json.loads(request.body.decode('utf-8'))
+        name, values = body['name'], _run_values(body)
+        if not isinstance(name, str):
+            raise ValueError(MSG_BAD_BODY)
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return JsonResponse({'error': MSG_BAD_BODY}, status=400)
+    user_dir, error = _query_context(request, name)
+    if error:
+        return error
+    try:
+        result = saved_queries.run_saved_query(user_dir, request.user.username, name, values)
+    except FileNotFoundError:
+        return JsonResponse({'error': MSG_NO_QUERY}, status=404)
+    result['rows'] = [[_json_value(v) for v in row] for row in result['rows']]
+    return JsonResponse(result, status=400 if result['error'] else 200)

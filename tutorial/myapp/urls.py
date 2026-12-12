@@ -1,5 +1,5 @@
 from django.urls import include, path, re_path
-from myapp.views import api,files,simple,user,views,admin,user_functions,user_management,db_users
+from myapp.views import api,files,simple,user,views,admin,user_functions,user_management,db_users,frontend
 from myapp import views_user
 from django.views.generic import RedirectView
 from django.templatetags.static import static
@@ -65,6 +65,13 @@ urlpatterns = [
     path('api/sql/folder', api.api_sql_folder, name='api_sql_folder'),
     path('api/sql/run', api.api_run_sql, name='api_run_sql'),
     path('api/sql/placeholders', api.api_sql_placeholders, name='api_sql_placeholders'),
+    path('api/query/list', api.api_query_list, name='api_query_list'),
+    path('api/query/info', api.api_query_info, name='api_query_info'),
+    path('api/query/run', api.api_query_run, name='api_query_run'),
+    path('api/frontend/list', api.api_frontend_list, name='api_frontend_list'),
+    path('api/frontend/<path:filename>', api.api_frontend, name='api_frontend'),
+    path('frontend/', frontend.frontend_file, name='frontend'),
+    path('frontend/<path:filename>', frontend.frontend_file, name='frontend_file'),
     path('api/upload_db/', api.api_upload_db, name='api_upload_db'),
     path('api/editor_diagram.json', api.api_editor_diagram_json, name='api_editor_diagram_json'),
     path('api/db_diagram.json', api.api_db_diagram_json, name='api_db_diagram_json'),
