@@ -24,6 +24,7 @@ from myapp.utils.sqlite_connector import DB_FILE, backup_db
 from myapp.utils.directories import USER_DB_ROOT, fullpath, sqllock_get, sqllock_release
 
 ACCESS_FILE = '_zugriff.json'
+WEBSITE_ACCESS_FILE = '_website_zugriff.json'  # same format, keys are website names
 ALL = '*'
 SQL_EXT = '.sql'
 BACKUP_EXT = '.sql_bak'
@@ -34,7 +35,7 @@ FOLDERS_MARKER = '_ordner'  # empty file: the project is already converted to fo
 
 
 @contextmanager
-def _locked(directory, lock_held=False):
+def locked(directory, lock_held=False):
     """Hold the folder lock while access settings or query names change.
     Callers that already hold it (e.g. api_sql, api_sql_list) pass lock_held=True; the lock is not reentrant."""
     if lock_held:
@@ -129,9 +130,9 @@ def _normalize(access) -> dict:
     return result
 
 
-def _read_access(directory):
+def read_access(directory, filename=ACCESS_FILE):
     """The access settings from the file; {} if there is none, None if it is broken."""
-    path = os.path.join(directory, ACCESS_FILE)
+    path = os.path.join(directory, filename)
     if not os.path.exists(path):
         return {}
     try:
@@ -149,25 +150,29 @@ def load_access(directory, lock_held=False) -> dict:
     if not os.path.exists(os.path.join(directory, ACCESS_FILE)):
         convert_legacy_prefixes(directory, lock_held)
     # A broken file hides everything (safe default). It is not converted, because that would rename the queries a second time.
-    access = _read_access(directory)
+    access = read_access(directory)
     if access is None:
         return {}
     if not os.path.exists(os.path.join(directory, FOLDERS_MARKER)):
         convert_category_names(directory, lock_held)
-        return _read_access(directory) or {}
+        return read_access(directory) or {}
     return access
 
 
-def save_access(directory, access) -> dict:
-    """Write the access settings. Entries for queries that no longer exist are dropped."""
-    existing = set(list_queries(directory))
-    access = {q: v for q, v in _normalize(access).items() if q in existing}
-    path = os.path.join(directory, ACCESS_FILE)
+def write_access(directory, access, existing=None, filename=ACCESS_FILE) -> dict:
+    """Write an access file. With `existing` (a collection of names), entries for other names are dropped."""
+    access = {k: v for k, v in _normalize(access).items() if existing is None or k in existing}
+    path = os.path.join(directory, filename)
     tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(access, f, ensure_ascii=False, indent=2, sort_keys=True)
     os.replace(tmp, path)  # atomic: readers never see a half-written file
     return access
+
+
+def save_access(directory, access) -> dict:
+    """Write the access settings. Entries for queries that no longer exist are dropped."""
+    return write_access(directory, access, set(list_queries(directory)))
 
 
 def list_converted_queries(directory) -> list:
@@ -199,7 +204,7 @@ def rename_query(directory, old, new, lock_held=False):
     """Rename a query file (it may move into another folder) and move its access entry and references along."""
     old, new = query_name(old), check_name(query_name(new))
     src, dst = _query_path(directory, old), _query_path(directory, new)
-    with _locked(directory, lock_held):
+    with locked(directory, lock_held):
         if not os.path.exists(src):
             raise FileNotFoundError(old)
         if os.path.exists(dst):
@@ -215,7 +220,7 @@ def rename_query(directory, old, new, lock_held=False):
 
 def remove_query(directory, name, lock_held=False):
     """Drop the access entry of a deleted query (the file itself is deleted by the caller)."""
-    with _locked(directory, lock_held):
+    with locked(directory, lock_held):
         access = load_access(directory, lock_held=True)
         if access.pop(query_name(name), None) is not None:
             save_access(directory, access)
@@ -228,7 +233,7 @@ def remove_query(directory, name, lock_held=False):
 def create_folder(directory, name, lock_held=False):
     """Create an (empty) folder for queries."""
     check_folder(name)
-    with _locked(directory, lock_held):
+    with locked(directory, lock_held):
         path = fullpath(directory, name)
         if os.path.exists(path):
             raise FileExistsError(name)
@@ -239,7 +244,7 @@ def rename_folder(directory, old, new, lock_held=False):
     """Rename a folder. The access entries and references of its queries move along."""
     check_folder(old)
     check_folder(new)
-    with _locked(directory, lock_held):
+    with locked(directory, lock_held):
         if not os.path.isdir(fullpath(directory, old)):
             raise FileNotFoundError(old)
         if os.path.exists(fullpath(directory, new)):
@@ -259,7 +264,7 @@ def delete_folder(directory, name, lock_held=False):
     References to its queries stay, like after deleting a single query."""
     check_folder(name)
     path = fullpath(directory, name)
-    with _locked(directory, lock_held):
+    with locked(directory, lock_held):
         if not os.path.isdir(path):
             raise FileNotFoundError(name)
         access = load_access(directory, lock_held=True)
@@ -332,9 +337,9 @@ def convert_legacy_prefixes(directory, lock_held=False) -> dict:
     Runs under the folder lock (lock_held=True if the caller has it already). After taking
     the lock it checks again whether another request has converted the project meanwhile.
     """
-    with _locked(directory, lock_held):
+    with locked(directory, lock_held):
         if os.path.exists(os.path.join(directory, ACCESS_FILE)):
-            return _read_access(directory) or {}
+            return read_access(directory) or {}
         access, renames = _plan_legacy_renames(list_queries(directory))
         backed_up = set()
         for old, new in renames.items():
@@ -377,9 +382,9 @@ def convert_category_names(directory, lock_held=False):
     Every file is backed up as '<name>.sql_bak' before it is moved or changed. Runs under the folder lock;
     after taking it, it checks again whether another request has converted the project meanwhile.
     """
-    with _locked(directory, lock_held):
+    with locked(directory, lock_held):
         marker = os.path.join(directory, FOLDERS_MARKER)
-        access = _read_access(directory)
+        access = read_access(directory)
         if os.path.exists(marker) or access is None:
             return
         renames = _plan_category_renames(list_queries(directory))
@@ -435,7 +440,7 @@ def import_zip(directory, zip_file):
                 convert_legacy_prefixes(temp, lock_held=True)  # nobody else can see the temp folder
             if FOLDERS_MARKER not in zip_ref.namelist():
                 convert_category_names(temp, lock_held=True)
-            with _locked(directory):
+            with locked(directory):
                 _merge_import(temp, directory)
         finally:
             shutil.rmtree(temp, ignore_errors=True)
@@ -449,7 +454,7 @@ def _merge_import(temp, directory):
         for file in files:
             source = os.path.join(root, file)
             relative = os.path.relpath(source, temp)
-            if relative in (ACCESS_FILE, 'lockfile'):
+            if relative in (ACCESS_FILE, WEBSITE_ACCESS_FILE, 'lockfile'):
                 continue  # the access file is merged below, the lockfile belongs to this server
             target = fullpath(directory, relative)
             if relative.endswith(SQL_EXT) and os.path.exists(target) and _read(target) != _read(source):
@@ -460,3 +465,7 @@ def _merge_import(temp, directory):
             shutil.copy2(source, target)
     access.update(zip_access)
     save_access(directory, access)
+    website_access = read_access(directory, WEBSITE_ACCESS_FILE) or {}
+    website_access.update(read_access(temp, WEBSITE_ACCESS_FILE) or {})
+    if website_access:
+        write_access(directory, website_access, filename=WEBSITE_ACCESS_FILE)

@@ -7,71 +7,28 @@ let versionOnLoad = "";
 let loadRequestId = 0; // a response for an older click must not overwrite what a newer click loaded
 let loadedFiles = []; // filenames of the last loaded file list (needed to count the files of a folder)
 let loadedFolders = []; // folder names of the last loaded file list (offered when moving a file)
-let loadedFrontend = []; // files of the project website (~website/), listed in their own section
-let frontendAvailable = false; // true once the website file list was loaded (the section is hidden otherwise)
+let loadedWebsites = []; // websites of the project: [{name, files}], listed in their own section
+let loadedFrontend = []; // all website files as "<website>/<path>" (the API path)
+let frontendAvailable = false; // true once the website list was loaded (the section is hidden otherwise)
 let openFileIsFrontend = false; // kind of the open file, fixed when it is opened (a failing list reload must not change it)
 const FRONTEND_EXTENSIONS = ['html', 'css', 'js', 'json', 'txt'];
 const FRONTEND_TITLE = 'Frontend (Website)';
-const FRONTEND_INDEX = 'index.html';
-const FRONTEND_STARTER = `<!DOCTYPE html>
-<html lang="de">
-<head>
-  <meta charset="utf-8">
-  <title>Meine Website</title>
-</head>
-<body>
-  <h1>Meine Website</h1>
-  <div id="ergebnis"></div>
-  <script>
-    // Liest einen Cookie, z.B. das CSRF-Token
-    function getCookie(name) {
-      const part = document.cookie.split('; ').find((c) => c.startsWith(name + '='));
-      return part ? decodeURIComponent(part.split('=')[1]) : '';
-    }
-
-    // Führt eine gespeicherte Abfrage aus (Name wie in der Dateiliste, ohne .sql)
-    async function ladeAbfrage(name, values = {}) {
-      const csrf = getCookie('csrftoken');
-      const resp = await fetch('/api/query/run', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
-        body: JSON.stringify({ name: name, values: values })
-      });
-      // Sitzung abgelaufen: zur Anmeldung weiterleiten
-      if (resp.redirected) {
-        location.href = '/accounts/login/?next=/website/';
-        return null;
-      }
-      return await resp.json(); // {columns, rows, error}
-    }
-
-    // Zeigt das Ergebnis als Tabelle an
-    function zeigeTabelle(data) {
-      const ziel = document.getElementById('ergebnis');
-      if (!data) return;
-      if (data.error) {
-        ziel.textContent = data.error;
-        return;
-      }
-      const table = document.createElement('table');
-      const kopf = table.insertRow();
-      for (const col of data.columns) kopf.insertCell().textContent = col;
-      for (const row of data.rows) {
-        const tr = table.insertRow();
-        for (const cell of row) tr.insertCell().textContent = cell ?? '';
-      }
-      ziel.replaceChildren(table);
-    }
-
-    ladeAbfrage('Kunden/Liste').then(zeigeTabelle);
-  </script>
-</body>
-</html>
-`;
+const FOLDER_TEXTS = {
+    url: '/api/sql/folder',
+    error: "Fehler beim Bearbeiten des Ordners.",
+    exists: (name) => `Einen Ordner "${name}" gibt es schon.`,
+    invalid: "Ungültiger Ordnername."
+};
+const WEBSITE_TEXTS = {
+    url: '/api/website/site',
+    error: "Fehler beim Bearbeiten der Website.",
+    exists: (name) => `Eine Website "${name}" gibt es schon.`,
+    invalid: "Ungültiger Name der Website."
+};
 
 /**
  * @param {string} f - Filename
- * @returns {boolean} True if the file belongs to the project website (~website/) and not to the SQL files
+ * @returns {boolean} True if the file belongs to the project website of a website and not to the SQL files
  */
 function fileList_isFrontend(f) {
     if (f === filenameOnLoad) return openFileIsFrontend;
@@ -80,13 +37,20 @@ function fileList_isFrontend(f) {
 
 /**
  * Builds the API url of a file. A name like "Ordner/Name" keeps its '/'
- * @param {string} f - SQL filename (with or without .sql) or frontend filename
+ * @param {string} f - SQL filename (with or without .sql) or website file as "<website>/<path>"
  * @returns {string} API url
  */
 function fileList_url(f) {
-    const encode = (name) => name.split('/').map(encodeURIComponent).join('/');
-    if (fileList_isFrontend(f)) return `/api/website/${encode(f)}`;
-    return `/api/sql/${encode(f.replace(/\.sql$/i, ''))}.sql`;
+    if (fileList_isFrontend(f)) return `/api/website/${fileList_encodePath(f)}`;
+    return `/api/sql/${fileList_encodePath(f.replace(/\.sql$/i, ''))}.sql`;
+}
+
+/**
+ * @param {string} path - Path with '/' as separator
+ * @returns {string} Path with every segment URL-encoded
+ */
+function fileList_encodePath(path) {
+    return path.split('/').map(encodeURIComponent).join('/');
 }
 
 /**
@@ -393,23 +357,24 @@ function fileList_select(liElement) {
 }
 
 /**
- * Sends a request for a folder and tells the user if it failed
+ * Sends a request for a folder or a website and tells the user if it failed
  * @param {string} method - PUT (create), POST (rename) or DELETE
  * @param {Object} body - Request body, e.g. {name} or {old, new}
- * @param {string} name - Folder name for the error message
+ * @param {string} name - Name for the error message
+ * @param {Object} texts - FOLDER_TEXTS or WEBSITE_TEXTS
  * @returns {Promise<boolean>} True if the request was successful
  */
-async function fileList_folderRequest(method, body, name) {
-    let message = "Fehler beim Bearbeiten des Ordners.";
+async function fileList_folderRequest(method, body, name, texts = FOLDER_TEXTS) {
+    let message = texts.error;
     try {
-        const resp = await fetch('/api/sql/folder', {
+        const resp = await fetch(texts.url, {
             method: method,
             headers: fileList_headers(),
             body: JSON.stringify(body)
         });
         if (resp.ok) return true;
-        if (resp.status === 409) message = `Einen Ordner "${name}" gibt es schon.`;
-        if (resp.status === 400) message = "Ungültiger Ordnername.";
+        if (resp.status === 409) message = texts.exists(name);
+        if (resp.status === 400) message = texts.invalid;
     } catch (err) {
         console.error('Folder error', err);
     }
@@ -477,6 +442,77 @@ function fileList_createFolderBtns(folder) {
 }
 
 /**
+ * Handles the "new file in website" button click event
+ * @param {Event} e - Click event
+ * @param {string} site - Website name
+ */
+async function on_addInWebsiteBtn_click(e, site) {
+    e.stopPropagation();
+    await addWebsiteFileDialog(site);
+}
+
+/**
+ * Handles the website rename button click event
+ * @param {Event} e - Click event
+ * @param {string} site - Website name
+ */
+async function on_rnWebsiteBtn_click(e, site) {
+    e.stopPropagation();
+    const newName = await globalThis.showInputDialog(`Neuer Name für die Website "${site}"`, site);
+    if (!newName || newName === site) return;
+    if (!await fileList_folderRequest('POST', { old: site, new: newName }, newName, WEBSITE_TEXTS)) return;
+    if (filenameOnLoad.startsWith(site + '/')) {
+        const renamed = newName + filenameOnLoad.slice(site.length);
+        loadedFrontend = loadedFrontend.map((f) => f === filenameOnLoad ? renamed : f);
+        fileList_setFilename(renamed);
+    }
+    await loadFileList();
+}
+
+/**
+ * Handles the website delete button click event
+ * @param {Event} e - Click event
+ * @param {string} site - Website name
+ */
+async function on_delWebsiteBtn_click(e, site) {
+    e.stopPropagation();
+    const count = loadedFrontend.filter((f) => f.startsWith(site + '/')).length;
+    const ok = await globalThis.showConfirmDialog(
+        `Website "${site}" und alle ${count} Dateien darin wirklich löschen? Eine Kopie bleibt als "${site}_deleted" erhalten (im ZIP-Export enthalten).`,
+        "fas fa-trash",
+        "var(--accent-danger)"
+    );
+    if (!ok || !await fileList_folderRequest('DELETE', { name: site }, site, WEBSITE_TEXTS)) return;
+    if (filenameOnLoad.startsWith(site + '/')) fileList_clearEditor();
+    await loadFileList();
+}
+
+/**
+ * Handles the "open website" button click event
+ * @param {Event} e - Click event
+ * @param {string} site - Website name
+ */
+function on_openWebsiteBtn_click(e, site) {
+    e.stopPropagation();
+    globalThis.open(`/website/${encodeURIComponent(site)}/`, '_blank', 'noopener');
+}
+
+/**
+ * Creates button container with open, new file, rename and delete buttons for a website
+ * @param {string} site - Website name
+ * @returns {HTMLDivElement} Button container
+ */
+function fileList_createWebsiteBtns(site) {
+    const btn_li = document.createElement('div');
+    btn_li.className = 'file-item-buttons';
+    btn_li.appendChild(createBtnFilelistInline('Website öffnen', 'var(--text-warning)', site, 'fas fa-globe', on_openWebsiteBtn_click));
+    btn_li.appendChild(createBtnFilelistInline('Neue Datei in dieser Website', 'var(--text-warning)', site, 'fas fa-plus', on_addInWebsiteBtn_click));
+    btn_li.appendChild(createBtnFilelistInline('Website umbenennen', 'var(--text-warning)', site, 'fas fa-edit', on_rnWebsiteBtn_click));
+    btn_li.appendChild(createBtnFilelistInline('Website löschen', 'var(--text-danger)', site, 'fas fa-trash', on_delWebsiteBtn_click));
+    return btn_li;
+}
+
+/**
  * Prepares the file list container and shows loading state
  * @returns {HTMLUListElement} File list container element
  */
@@ -489,23 +525,23 @@ function fileList_prepareOuterScope() {
 }
 
 /**
- * Fetches the files of the project website. Without access (or without the API) the section stays hidden.
- * @returns {Promise<string[]|null>} Frontend filenames, null if they are not available
+ * Fetches the websites of the project. Without access (or without the API) the section stays hidden.
+ * @returns {Promise<Object[]|null>} Websites [{name, files}], null if they are not available
  */
 async function fileList_loadFrontend() {
     try {
         const resp = await fetch('/api/website/list');
         if (!resp.ok) return null;
-        return (await resp.json()).files || [];
+        return (await resp.json()).websites || [];
     } catch (err) {
-        console.warn('Frontend file list not available', err);
+        console.warn('Website list not available', err);
         return null;
     }
 }
 
 /**
  * Fetches file list data from the server
- * @returns {Promise<{files: string[], folders: string[], frontend: string[]|null}>} Filenames (Playground first), folder names and frontend filenames
+ * @returns {Promise<{files: string[], folders: string[], frontend: Object[]|null}>} Filenames (Playground first), folder names and websites
  */
 async function fileList_loadData() {
     const resp = await fetch('/api/sql/list');
@@ -551,21 +587,36 @@ function fileList_appendFolder(ul, folder) {
 }
 
 /**
- * Adds the section "Frontend (Website)" with its files to the list
+ * Adds a website row and the rows of its files to the list
+ * @param {HTMLUListElement} ul - File list container
+ * @param {{name: string, files: string[]}} site - Website
+ */
+function fileList_appendWebsite(ul, site) {
+    const li = fileList_createListElement(site.name, site.name, true, 'fas fa-globe');
+    li.classList.add('file-item-nested');
+    li.appendChild(fileList_createWebsiteBtns(site.name));
+    ul.appendChild(li);
+    for (const path of site.files) {
+        const row = fileList_createListElement(`${site.name}/${path}`, path);
+        row.classList.add('file-item-nested-2');
+        row.appendChild(fileList_createBtns(`${site.name}/${path}`));
+        ul.appendChild(row);
+    }
+}
+
+/**
+ * Adds the section "Frontend (Website)" with its websites to the list
  * @param {HTMLUListElement} ul - File list container
  */
 function fileList_appendFrontend(ul) {
     const li = fileList_createListElement(FRONTEND_TITLE, FRONTEND_TITLE, true, 'fas fa-globe');
     const btns = document.createElement('div');
     btns.className = 'file-item-buttons';
-    btns.appendChild(createBtnFilelistInline('Neue Frontend-Datei', 'var(--text-warning)', FRONTEND_TITLE, 'fas fa-plus', on_addFrontendBtn_click));
+    btns.appendChild(createBtnFilelistInline('Neue Website', 'var(--text-warning)', FRONTEND_TITLE, 'fas fa-plus', on_addFrontendBtn_click));
     li.appendChild(btns);
     ul.appendChild(li);
-    for (const f of loadedFrontend) {
-        const row = fileList_createListElement(f);
-        row.classList.add('file-item-nested');
-        row.appendChild(fileList_createBtns(f));
-        ul.appendChild(row);
+    for (const site of loadedWebsites) {
+        fileList_appendWebsite(ul, site);
     }
 }
 
@@ -582,7 +633,8 @@ async function loadFileList() {
         loadedFiles = data.files;
         loadedFolders = data.folders;
         if (data.frontend !== null) {
-            loadedFrontend = data.frontend; // a failing reload keeps the last list
+            loadedWebsites = data.frontend; // a failing reload keeps the last list
+            loadedFrontend = loadedWebsites.flatMap((site) => site.files.map((path) => `${site.name}/${path}`));
             frontendAvailable = true;
         }
         document.getElementById('open-website-btn')?.toggleAttribute('hidden', !frontendAvailable);
@@ -753,12 +805,13 @@ async function loadFileIntoEditor(filename, liElement) {
  * @param {string} filename - Name of the new file
  * @param {Object} payload - Request body, e.g. {sql} or {content}
  * @param {string} kindName - Kind of file for the error messages
+ * @param {string} url - API url of the new file
  * @returns {Promise<boolean>} True if file was created successfully
  */
-async function fileList_createFile(filename, payload, kindName) {
+async function fileList_createFile(filename, payload, kindName, url = fileList_url(filename)) {
     let ret = false
     try {
-        const resp = await fetch(fileList_url(filename), {
+        const resp = await fetch(url, {
             method: "PUT",
             headers: fileList_headers(),
             body: JSON.stringify(payload)
@@ -798,12 +851,12 @@ async function addSQLFileDialog(sql = '', folder = '') {
 }
 
 /**
- * Shows dialog to create a new frontend file. Without an extension ".html" is added.
- * A new index.html gets a small starter page that shows a saved query.
+ * Shows dialog to create a new, empty file in a website. Without an extension ".html" is added.
+ * @param {string} site - Website name
  * @returns {Promise<boolean>} True if file was created successfully
  */
-async function addFrontendFileDialog() {
-    let filename = await globalThis.showInputDialog('Name der neuen Frontend-Datei (z.B. index.html, css/style.css)', '', 'fas fa-plus');
+async function addWebsiteFileDialog(site) {
+    let filename = await globalThis.showInputDialog(`Name der neuen Datei in "${site}" (z.B. index.html, css/style.css)`, '', 'fas fa-plus');
     if (!filename) return false;
     const extension = /\.([^./]+)$/.exec(filename)?.[1].toLowerCase();
     if (!extension) {
@@ -812,18 +865,29 @@ async function addFrontendFileDialog() {
         await showAlertDialog(`Ungültige Dateiendung. Erlaubt sind: ${FRONTEND_EXTENSIONS.map((e) => '.' + e).join(', ')}`, "fas fa-exclamation-triangle");
         return false;
     }
-    const content = filename === FRONTEND_INDEX ? FRONTEND_STARTER : '';
-    loadedFrontend.push(filename); // so that fileList_url uses the frontend API
-    return await fileList_createFile(filename, { content: content }, 'Datei');
+    const path = `${site}/${filename}`;
+    return await fileList_createFile(path, { content: '' }, 'Datei', `/api/website/${fileList_encodePath(path)}`);
 }
 
 /**
- * Handles the "new frontend file" button click event
+ * Shows dialog to create a new website (the server creates a starter index.html)
+ * @returns {Promise<boolean>} True if the website was created successfully
+ */
+async function addWebsiteDialog() {
+    const name = await globalThis.showInputDialog('Name der neuen Website', '', 'fas fa-globe');
+    if (!name) return false;
+    const ret = await fileList_folderRequest('PUT', { name: name }, name, WEBSITE_TEXTS);
+    await loadFileList();
+    return ret;
+}
+
+/**
+ * Handles the "new website" button click event
  * @param {Event} e - Click event
  */
 async function on_addFrontendBtn_click(e) {
     e.stopPropagation();
-    await addFrontendFileDialog();
+    await addWebsiteDialog();
 }
 
 /**
@@ -847,7 +911,7 @@ globalThis.getContentOnLoad = () => contentOnLoad;
 globalThis.getFilenameOnLoad = () => filenameOnLoad;
 globalThis.saveCurrentFile = saveCurrentFile;
 globalThis.addSQLFileDialog = addSQLFileDialog;
-globalThis.addFrontendFileDialog = addFrontendFileDialog;
+globalThis.addWebsiteDialog = addWebsiteDialog;
 globalThis.addFolderDialog = addFolderDialog;
 
 // Export for module usage

@@ -215,34 +215,124 @@ paths:
     get:
       tags:
         - Frontend Files
-      summary: List frontend files
-      description: Relative paths of all editable files in the website folder of the project (db-admin only)
+      summary: List websites and their files
+      description: The websites of the project (folders in ~website) with the paths of their editable files, relative to the website (db-admin only)
       operationId: listFrontendFiles
       security:
         - sessionAuth: []
       responses:
         '200':
-          description: List of files
+          description: List of websites
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  files:
+                  websites:
                     type: array
                     items:
-                      type: string
-                    example: ["index.html", "css/style.css"]
+                      type: object
+                      properties:
+                        name:
+                          type: string
+                          example: "shop"
+                        files:
+                          type: array
+                          items:
+                            type: string
+                          example: ["index.html", "css/style.css"]
+
+  /api/website/site:
+    put:
+      tags:
+        - Frontend Files
+      summary: Create a website
+      description: Creates the folder ~website/{name} with a starter index.html (db-admin only). Same name rules as SQL folders, not ending in _deleted.
+      operationId: createWebsite
+      security:
+        - sessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  example: "shop"
+      responses:
+        '200':
+          description: Website created
+        '400':
+          description: Invalid website name
+        '409':
+          description: A website with this name already exists
+    post:
+      tags:
+        - Frontend Files
+      summary: Rename a website
+      description: Renames a website; its access entry moves along (db-admin only)
+      operationId: renameWebsite
+      security:
+        - sessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [old, new]
+              properties:
+                old:
+                  type: string
+                new:
+                  type: string
+      responses:
+        '200':
+          description: Website renamed
+        '400':
+          description: Invalid website name
+        '404':
+          description: Website not found
+        '409':
+          description: A website with the new name already exists
+    delete:
+      tags:
+        - Frontend Files
+      summary: Delete a website
+      description: Moves the website to {name}_deleted (replacing an older copy) and drops its access entry (db-admin only)
+      operationId: deleteWebsite
+      security:
+        - sessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+      responses:
+        '200':
+          description: Website deleted
+        '400':
+          description: Invalid website name
+        '404':
+          description: Website not found
 
   /api/website/{path}:
     parameters:
       - name: path
         in: path
         required: true
-        description: Relative path in the website folder (~website) (.html, .css, .js, .json, .txt; no dotfiles, no '..')
+        description: Path '<website>/<file>' in the website folder (~website) (.html, .css, .js, .json, .txt; no dotfiles, no '..'). Files directly in ~website are refused.
         schema:
           type: string
-          example: "css/style.css"
+          example: "shop/css/style.css"
     get:
       tags:
         - Frontend Files
@@ -332,16 +422,55 @@ paths:
         '404':
           description: File not found
 
-  /website/{path}:
+  /website/:
     get:
       tags:
         - Frontend Files
-      summary: Serve a frontend file
-      description: Serves a file of the own project's frontend; /website/ serves index.html. Also images (.svg .png .jpg .jpeg .gif .webp .ico). Sent with X-Content-Type-Options nosniff.
+      summary: List the websites the account may open
+      description: HTML page with links to /website/{name}/ (all websites for the db-admin and while reviewing, otherwise the released ones; websites are released in "Nutzer & Freigaben", file _website_zugriff.json).
+      operationId: listWebsites
+      security:
+        - sessionAuth: []
+      responses:
+        '200':
+          description: HTML page
+        '403':
+          description: Global admin or group admin
+
+  /website/{site}:
+    get:
+      tags:
+        - Frontend Files
+      summary: Redirect to /website/{site}/
+      operationId: redirectWebsite
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: site
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect to /website/{site}/
+
+  /website/{site}/{path}:
+    get:
+      tags:
+        - Frontend Files
+      summary: Serve a file of a website
+      description: Serves a file of a website of the own project; /website/{site}/ serves index.html. Also images (.svg .png .jpg .jpeg .gif .webp .ico). Sent with X-Content-Type-Options nosniff. The db-admin and group admins who review see every website, db-users only released ones.
       operationId: serveFrontendFile
       security:
         - sessionAuth: []
       parameters:
+        - name: site
+          in: path
+          required: true
+          schema:
+            type: string
+            example: "shop"
         - name: path
           in: path
           required: true
@@ -352,9 +481,9 @@ paths:
         '200':
           description: File content
         '403':
-          description: Global admin, group admin or review mode
+          description: Global admin, group admin (not reviewing) or website not released for this db-user
         '404':
-          description: File not found or path not allowed
+          description: Website or file not found, or path not allowed
 
   /api/query/list:
     get:

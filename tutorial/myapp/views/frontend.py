@@ -1,24 +1,61 @@
+from urllib.parse import quote
+
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
+from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
 from myapp.utils import frontend_files
 from myapp.utils.directories import get_user_directory
 from myapp.utils.roles import can_view_website
 
-INDEX_FILE = 'index.html'
+FORBIDDEN = "Forbidden"
+NOT_FOUND = "Not found"
+
+
+def website_url(name: str) -> str:
+    return f'/website/{quote(name)}/'
 
 
 @require_http_methods(['GET'])
 @login_required
-def frontend_file(request, filename: str = INDEX_FILE) -> HttpResponse:
-    """Serve a file of the own project's website (only accounts of this project get here)."""
+def websites(request) -> HttpResponse:
+    """The websites of the own project that the account may open."""
     if not can_view_website(request.user):
-        return HttpResponse("Forbidden", status=403)
+        return HttpResponse(FORBIDDEN, status=403)
+    sites = [{'name': name, 'url': website_url(name)} for name in frontend_files.user_websites(request.user)]
+    return render(request, 'websites.html', {'sites': sites})
+
+
+@require_http_methods(['GET'])
+@login_required
+def website_redirect(request, site: str) -> HttpResponse:
+    """'/website/<name>' -> '/website/<name>/' (relative links in the pages need the slash)."""
+    return redirect(website_url(site))
+
+
+def _denied(user, directory: str, site: str):
+    """None if `user` may open the website, else the response: 403, or 404 if there is no such website."""
+    if site in frontend_files.user_websites(user):
+        return None
+    if can_view_website(user) and site not in frontend_files.list_websites(directory):
+        return HttpResponse(NOT_FOUND, status=404)
+    return HttpResponse(FORBIDDEN, status=403)
+
+
+@require_http_methods(['GET'])
+@login_required
+def frontend_file(request, site: str, filename: str = frontend_files.INDEX_FILE) -> HttpResponse:
+    """Serve a file of a website of the own project (only accounts of this project get here)."""
+    directory = get_user_directory(request.user.username)
+    denied = _denied(request.user, directory, site)
+    if denied:
+        return denied
+    path = f'{site}/{filename}'
     try:
-        content = frontend_files.read_bytes(get_user_directory(request.user.username), filename)
+        content = frontend_files.read_bytes(directory, path)
     except (ValueError, OSError):
-        return HttpResponse("Not found", status=404)
-    response = HttpResponse(content, content_type=frontend_files.content_type(filename))
+        return HttpResponse(NOT_FOUND, status=404)
+    response = HttpResponse(content, content_type=frontend_files.content_type(path))
     response['X-Content-Type-Options'] = 'nosniff'
     return response

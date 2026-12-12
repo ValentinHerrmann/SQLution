@@ -33,6 +33,7 @@ from test_account_management import (  # noqa: F401  (fixtures are used by name)
 pytestmark = pytest.mark.no_auth_bypass
 
 INDEX = '<h1>Hallo</h1>'
+SITE = 'seite'
 
 
 def put(client, path, content, method='put', **extra):
@@ -67,42 +68,46 @@ def leser(student):
 # Paths and storage
 # --------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize('path', ['', '/index.html', 'a\\b.html', '../x.html', 'a/../x.html', 'a//b.html', './x.html',
-                                  '.hidden.html', 'css/.x.css', 'a.exe', 'noext', 'x.html.bak', 'logo.png'])
+@pytest.mark.parametrize('path', ['', '/seite/index.html', 'seite\\b.html', '../x.html', 'seite/../x.html', 'seite//b.html',
+                                  './x.html', 'seite/.hidden.html', 'seite/css/.x.css', 'seite/a.exe', 'seite/noext',
+                                  'seite/x.html.bak', 'seite/logo.png', 'index.html', 'logo.png',  # root level: no website
+                                  '~website/x.html', 'seite_deleted/x.html', '.seite/x.html'])
 def test_check_path_rejects(path):
     with pytest.raises(ValueError):
         ff.check_path(path)
 
 
-@pytest.mark.parametrize('path', ['index.html', 'css/style.css', 'js/a/b.js', 'data.JSON', 'a.txt'])
+@pytest.mark.parametrize('path', ['seite/index.html', 'seite/css/style.css', 'seite/js/a/b.js', 'seite/data.JSON', 'a b/a.txt'])
 def test_check_path_accepts(path):
     assert ff.check_path(path) == path
 
 
 def test_images_are_served_but_not_edited():
-    assert ff.check_path('logo.png', editable=False) == 'logo.png'
-    assert ff.content_type('logo.png') == 'image/png'
+    assert ff.check_path('seite/logo.png', editable=False) == 'seite/logo.png'
+    assert ff.content_type('seite/logo.png') == 'image/png'
     assert ff.content_type('a.js') == 'text/javascript; charset=utf-8'
     with pytest.raises(ValueError):
-        ff.check_path('a.sql', editable=False)
+        ff.check_path('seite/a.sql', editable=False)
 
 
 def test_storage_roundtrip(tmp_path):
     user_dir = str(tmp_path) + '/'
     assert ff.list_files(user_dir) == []
-    assert ff.file_version(user_dir, 'css/a.css') == ''
-    ff.save_text(user_dir, 'css/a.css', 'body {}')
-    ff.save_text(user_dir, 'index.html', INDEX)
-    (tmp_path / '~website' / 'logo.png').write_bytes(b'x')
-    (tmp_path / '~website' / '.secret.html').write_text('x')
-    assert ff.list_files(user_dir) == ['css/a.css', 'index.html', 'logo.png']
-    assert ff.list_files(user_dir, editable=True) == ['css/a.css', 'index.html']
-    assert ff.read_text(user_dir, 'css/a.css') == 'body {}'
-    assert ff.file_version(user_dir, 'css/a.css') != ''
-    assert ff.delete_file(user_dir, 'css/a.css')
-    assert not ff.delete_file(user_dir, 'css/a.css')
+    assert ff.file_version(user_dir, 'seite/css/a.css') == ''
+    ff.save_text(user_dir, 'seite/css/a.css', 'body {}')
+    ff.save_text(user_dir, 'seite/index.html', INDEX)
+    (tmp_path / '~website' / 'seite' / 'logo.png').write_bytes(b'x')
+    (tmp_path / '~website' / 'seite' / '.secret.html').write_text('x')
+    assert ff.list_files(user_dir) == [{'name': 'seite', 'files': ['css/a.css', 'index.html', 'logo.png']}]
+    assert ff.list_files(user_dir, editable=True) == [{'name': 'seite', 'files': ['css/a.css', 'index.html']}]
+    assert ff.read_text(user_dir, 'seite/css/a.css') == 'body {}'
+    assert ff.file_version(user_dir, 'seite/css/a.css') != ''
+    assert ff.delete_file(user_dir, 'seite/css/a.css')
+    assert not ff.delete_file(user_dir, 'seite/css/a.css')
     with pytest.raises(TypeError):
-        ff.save_text(user_dir, 'a.txt', b'bytes')
+        ff.save_text(user_dir, 'seite/a.txt', b'bytes')
+    with pytest.raises(ValueError):
+        ff.save_text(user_dir, 'root.txt', 'x')  # no website
 
 
 def test_website_folder_is_no_sql_folder(student):
@@ -110,9 +115,8 @@ def test_website_folder_is_no_sql_folder(student):
     with pytest.raises(ValueError):
         qa.check_folder('~website')
     write_query(directory, 'Top')
-    ff.save_text(directory, 'index.html', INDEX)
-    os.makedirs(os.path.join(directory, '~website'), exist_ok=True)
-    with open(os.path.join(directory, '~website', 'Versteckt.sql'), 'w') as f:
+    ff.save_text(directory, 'seite/index.html', INDEX)
+    with open(os.path.join(directory, '~website', 'seite', 'Versteckt.sql'), 'w') as f:
         f.write('SELECT 1')
     assert qa.list_queries(directory) == ['Top']
     assert '~website' not in qa.list_folders(directory)
@@ -124,11 +128,11 @@ def test_sql_folder_named_frontend_works(student):
     directory = project_dir(student)
     qa.create_folder(directory, 'frontend')
     write_query(directory, 'frontend/Liste')
-    ff.save_text(directory, 'index.html', INDEX)
+    ff.save_text(directory, 'seite/index.html', INDEX)
     assert 'frontend' in qa.list_folders(directory)
     assert 'frontend/Liste' in qa.list_queries(directory)
     assert 'frontend/Liste.sql' in json.loads(client_for(student).get('/api/sql/list').content)['files']
-    assert ff.list_files(directory) == ['index.html']
+    assert ff.list_files(directory) == [{'name': 'seite', 'files': ['index.html']}]
 
 
 # --------------------------------------------------------------------------------------
@@ -137,45 +141,45 @@ def test_sql_folder_named_frontend_works(student):
 
 def test_file_api_crud_and_conflicts(student):
     c = client_for(student)
-    assert json.loads(c.get('/api/website/list').content) == {'files': []}
+    assert json.loads(c.get('/api/website/list').content) == {'websites': []}
 
-    response = put(c, 'index.html', INDEX)
+    response = put(c, 'seite/index.html', INDEX)
     assert response.status_code == 200
     version = response['X-File-Version']
     assert version
-    assert put(c, 'index.html', 'neu').status_code == 409  # PUT creates only
+    assert put(c, 'seite/index.html', 'neu').status_code == 409  # PUT creates only
 
-    response = c.get('/api/website/index.html')
+    response = c.get('/api/website/seite/index.html')
     assert response.content.decode() == INDEX
     assert response['X-File-Version'] == version
 
-    assert put(c, 'index.html', 'v2', method='post', version=version).status_code == 200
-    assert put(c, 'index.html', 'v3', method='post', version='1').status_code == 409
-    assert c.get('/api/website/index.html').content.decode() == 'v2'
-    assert put(c, 'index.html', 'v3', method='post', version='1', force=True).status_code == 200
-    assert put(c, 'css/s.css', 'a{}', method='post').status_code == 200  # POST creates, too
+    assert put(c, 'seite/index.html', 'v2', method='post', version=version).status_code == 200
+    assert put(c, 'seite/index.html', 'v3', method='post', version='1').status_code == 409
+    assert c.get('/api/website/seite/index.html').content.decode() == 'v2'
+    assert put(c, 'seite/index.html', 'v3', method='post', version='1', force=True).status_code == 200
+    assert put(c, 'seite/css/s.css', 'a{}', method='post').status_code == 200  # POST creates, too
 
-    assert json.loads(c.get('/api/website/list').content)['files'] == ['css/s.css', 'index.html']
-    assert c.delete('/api/website/index.html').status_code == 200
-    assert c.delete('/api/website/index.html').status_code == 404
-    assert c.get('/api/website/index.html').status_code == 404
+    assert json.loads(c.get('/api/website/list').content) == {'websites': [{'name': 'seite', 'files': ['css/s.css', 'index.html']}]}
+    assert c.delete('/api/website/seite/index.html').status_code == 200
+    assert c.delete('/api/website/seite/index.html').status_code == 404
+    assert c.get('/api/website/seite/index.html').status_code == 404
 
 
 def test_file_api_validation(student):
     c = client_for(student)
-    for path in ['x.exe', '.hidden.html', 'logo.png']:
+    for path in ['seite/x.exe', 'seite/.hidden.html', 'seite/logo.png', 'root.html']:
         assert put(c, path, 'x').status_code == 400
     assert c.get('/api/website/..%2Fx.html').status_code in (400, 404)
-    assert c.put('/api/website/a.html', data='no json', content_type='application/json').status_code == 400
-    assert put(c, 'a.html', 5).status_code == 400
-    assert not os.path.exists(os.path.join(project_dir(student), '~website', 'a.html'))
+    assert c.put('/api/website/seite/a.html', data='no json', content_type='application/json').status_code == 400
+    assert put(c, 'seite/a.html', 5).status_code == 400
+    assert not os.path.exists(os.path.join(project_dir(student), '~website', 'seite', 'a.html'))
 
 
 def test_file_api_is_for_db_admins_only(student, leser, teacher):
     for user in (leser, teacher):
         c = client_for(user)
         assert c.get('/api/website/list').status_code == 302
-        assert put(c, 'index.html', 'x').status_code == 302
+        assert put(c, 'seite/index.html', 'x').status_code == 302
     assert not os.path.exists(os.path.join(project_dir(student), '~website'))
     from django.test import Client
     assert Client().get('/api/website/list').status_code == 302
@@ -183,83 +187,307 @@ def test_file_api_is_for_db_admins_only(student, leser, teacher):
 
 def test_zip_roundtrip_keeps_frontend(student):
     c = client_for(student)
-    put(c, 'index.html', INDEX)
-    put(c, 'css/s.css', 'a{}')
+    put(c, 'seite/index.html', INDEX)
+    put(c, 'seite/css/s.css', 'a{}')
     data = c.get('/download_zip/').content
-    assert '~website/index.html' in zipfile.ZipFile(io.BytesIO(data)).namelist()
+    assert '~website/seite/index.html' in zipfile.ZipFile(io.BytesIO(data)).namelist()
 
-    os.remove(os.path.join(project_dir(student), '~website', 'index.html'))
+    os.remove(os.path.join(project_dir(student), '~website', 'seite', 'index.html'))
     c.post('/upload_zip/', {'zip_file': io.BytesIO(data)})
-    assert ff.read_text(project_dir(student), 'index.html') == INDEX
-    assert ff.read_text(project_dir(student), 'css/s.css') == 'a{}'
+    assert ff.read_text(project_dir(student), 'seite/index.html') == INDEX
+    assert ff.read_text(project_dir(student), 'seite/css/s.css') == 'a{}'
 
 
 # --------------------------------------------------------------------------------------
 # Serving
 # --------------------------------------------------------------------------------------
 
-def test_serving_own_project(student, leser):
-    ff.save_text(project_dir(student), 'index.html', INDEX)
-    ff.save_text(project_dir(student), 'js/app.js', 'var a;')
-    for user in (student, leser):  # the db-user works on the same project
-        c = client_for(user)
-        response = c.get('/website/')
-        assert response.status_code == 200
-        assert response.content.decode() == INDEX
-        assert response['Content-Type'] == 'text/html; charset=utf-8'
-        assert response['X-Content-Type-Options'] == 'nosniff'
-        assert c.get('/website/index.html').status_code == 200
-        assert c.get('/website/js/app.js')['Content-Type'] == 'text/javascript; charset=utf-8'
+def release(directory, site, who):
+    ff.save_website_access(directory, {**ff.load_website_access(directory), site: who})
 
 
-def test_serving_missing_and_bad_files_is_404(student):
+@pytest.fixture
+def sites(student, leser):
+    """Websites 'frei' (released to leser), 'geheim' (nobody) and 'alle' ('*') in the project of `student`."""
     directory = project_dir(student)
-    ff.save_text(directory, 'index.html', INDEX)
-    os.makedirs(os.path.join(directory, '~website', 'sub'))
-    with open(os.path.join(directory, '~website', 'run.exe'), 'w') as f:
-        f.write('x')
-    with open(os.path.join(directory, '~website', '.env.txt'), 'w') as f:
-        f.write('x')
+    for name in ('frei', 'geheim', 'alle'):
+        ff.save_text(directory, f'{name}/index.html', INDEX + name)
+        ff.save_text(directory, f'{name}/js/app.js', 'var a;')
+    release(directory, 'frei', ['leser'])
+    release(directory, 'alle', qa.ALL)
+    return directory
+
+
+def test_serving_released_website(student, leser, sites):
+    c = client_for(leser)
+    response = c.get('/website/frei/')
+    assert response.status_code == 200
+    assert response.content.decode() == INDEX + 'frei'
+    assert response['Content-Type'] == 'text/html; charset=utf-8'
+    assert response['X-Content-Type-Options'] == 'nosniff'
+    assert c.get('/website/frei/index.html').status_code == 200
+    assert c.get('/website/frei/js/app.js')['Content-Type'] == 'text/javascript; charset=utf-8'
+    assert c.get('/website/alle/').status_code == 200  # '*'
+
+
+def test_unreleased_website_and_its_assets_are_403(student, leser, sites):
+    c = client_for(leser)
+    assert c.get('/website/geheim/').status_code == 403
+    assert c.get('/website/geheim/index.html').status_code == 403
+    assert c.get('/website/geheim/js/app.js').status_code == 403
+    assert c.get('/website/geheim').status_code == 302  # the redirect gives nothing away
+
+
+def test_db_admin_and_review_see_all_websites(student, sites):
     c = client_for(student)
-    for path in ['nix.html', 'run.exe', '.env.txt', 'sub.html', '../datenbank.db', 'sub/', '%2e%2e/datenbank.db']:
-        assert c.get('/website/' + path).status_code == 404, path
-    assert c.get('/website/datenbank.db').status_code == 404
+    for name in ('frei', 'geheim', 'alle'):
+        assert c.get(f'/website/{name}/').status_code == 200
+    from django.test import RequestFactory
+    from myapp.views import frontend as frontend_view
+    request = RequestFactory().get('/website/geheim/')
+    request.user = student
+    request.user.review_as_db_user = 'leser'
+    assert frontend_view.frontend_file(request, 'geheim').status_code == 200
+
+
+def test_unknown_website_and_file_is_404(student, sites):
+    c = client_for(student)
+    assert c.get('/website/nix/').status_code == 404
+    assert c.get('/website/frei/nix.html').status_code == 404
+    assert c.get('/website/frei/sub.html').status_code == 404
+    assert c.get('/website/frei/index.html/x.html').status_code == 404
+    assert c.get('/website/frei_deleted/').status_code == 404
+    assert c.get('/website/frei/../geheim/index.html').status_code in (301, 404)
+
+
+def test_serving_bad_files_is_404(student):
+    directory = project_dir(student)
+    ff.save_text(directory, 'seite/index.html', INDEX)
+    for name in ('run.exe', '.env.txt'):
+        with open(os.path.join(directory, '~website', 'seite', name), 'w') as f:
+            f.write('x')
+    c = client_for(student)
+    for path in ['run.exe', '.env.txt', '../datenbank.db', 'sub/', '%2e%2e/datenbank.db']:
+        assert c.get('/website/seite/' + path).status_code == 404, path
+    assert c.get('/website/index.html/').status_code == 404  # no website of this name
+
+
+def test_website_without_slash_redirects(student, sites):
+    response = client_for(student).get('/website/frei')
+    assert response.status_code == 302
+    assert response['Location'] == '/website/frei/'
+
+
+def test_website_list_shows_only_visible_websites(student, leser, sites):
+    content = client_for(leser).get('/website/').content.decode()
+    assert 'href="/website/frei/"' in content and 'href="/website/alle/"' in content
+    assert '/website/geheim/' not in content
+    admin_content = client_for(student).get('/website/').content.decode()
+    assert '/website/geheim/' in admin_content
+
+
+def test_website_list_hint_without_websites(student, leser):
+    content = client_for(leser).get('/website/').content.decode()
+    assert 'Für dich ist noch keine Website freigegeben.' in content
 
 
 def test_other_projects_frontend_is_not_reachable(student, teacher):
     create(teacher, ['gruppe2'])
     other = User.objects.get(username='gruppe2_admin')
-    ff.save_text(project_dir(other), 'index.html', 'GEHEIM')
-    ff.save_text(project_dir(student), 'index.html', INDEX)
-    response = client_for(student).get('/website/')
-    assert response.content.decode() == INDEX
-    assert client_for(student).get('/website/..%2Fgruppe2%2F~website%2Findex.html').status_code == 404
+    ff.save_text(project_dir(other), 'seite/index.html', 'GEHEIM')
+    ff.save_text(project_dir(student), 'seite/index.html', INDEX)
+    assert client_for(student).get('/website/seite/').content.decode() == INDEX
+    assert client_for(student).get('/website/..%2Fgruppe2%2F~website%2Fseite%2Findex.html').status_code == 404
 
 
 def test_serving_requires_login(student):
     from django.test import Client
     assert Client().get('/website/').status_code == 302
+    assert Client().get('/website/seite/').status_code == 302
     assert Client().get('/api/query/list').status_code == 302
 
 
-def test_group_admin_and_global_admin_get_403_review_may_view(student, teacher, admin, leser):
-    ff.save_text(project_dir(student), 'index.html', INDEX)
+def test_group_admin_and_global_admin_get_403(student, teacher, admin, leser, sites):
     for user in (teacher, admin):
         c = client_for(user)
         assert c.get('/website/').status_code == 403
+        assert c.get('/website/frei/').status_code == 403
         assert c.get('/api/query/list').status_code == 403
         assert run(c, 'Frei').status_code == 403
-    # a group admin reviewing a db-user (middleware sets the flag on the user)
     from django.test import RequestFactory
     from myapp.views import api as api_view
-    from myapp.views import frontend as frontend_view
-    request = RequestFactory().get('/website/')
-    request.user = student
-    request.user.review_as_db_user = 'leser'
-    assert frontend_view.frontend_file(request).status_code == 200  # may be viewed
     query_request = RequestFactory().get('/api/query/list')
     query_request.user = student
-    assert api_view.api_query_list(query_request).status_code == 403  # but not used
+    query_request.user.review_as_db_user = 'leser'
+    assert api_view.api_query_list(query_request).status_code == 403  # reviewing: viewed, but not used
+
+
+# --------------------------------------------------------------------------------------
+# Websites: create, rename, delete, access
+# --------------------------------------------------------------------------------------
+
+def site_call(client, method, **body):
+    return getattr(client, method)('/api/website/site', data=json.dumps(body), content_type='application/json')
+
+
+def test_website_name_validation():
+    for name in ('', 'a/b', 'a\\b', '~x', '.x', 'x_deleted', 'SQL-Dump'):
+        with pytest.raises(ValueError):
+            ff.check_website_name(name)
+    assert ff.check_website_name('Meine Seite') == 'Meine Seite'
+
+
+def test_create_rename_delete_website_with_access(tmp_path):
+    user_dir = str(tmp_path) + '/'
+    ff.create_website(user_dir, 'a')
+    assert 'getCookie' in ff.read_text(user_dir, 'a/index.html')
+    with pytest.raises(FileExistsError):
+        ff.create_website(user_dir, 'a')
+    ff.save_website_access(user_dir, {'a': ['leser'], 'weg': qa.ALL})
+    assert ff.load_website_access(user_dir) == {'a': ['leser']}  # unknown website dropped
+
+    ff.rename_website(user_dir, 'a', 'b')
+    assert ff.list_websites(user_dir) == ['b']
+    assert ff.load_website_access(user_dir) == {'b': ['leser']}
+    with pytest.raises(FileNotFoundError):
+        ff.rename_website(user_dir, 'a', 'c')
+    ff.create_website(user_dir, 'c')
+    with pytest.raises(FileExistsError):
+        ff.rename_website(user_dir, 'b', 'c')
+
+    ff.delete_website(user_dir, 'b')
+    assert ff.list_websites(user_dir) == ['c']  # 'b_deleted' is not listed
+    assert os.path.isfile(tmp_path / '~website' / 'b_deleted' / 'index.html')
+    assert ff.load_website_access(user_dir) == {}
+    ff.create_website(user_dir, 'b')
+    ff.delete_website(user_dir, 'b')  # replaces the older copy
+    with pytest.raises(FileNotFoundError):
+        ff.delete_website(user_dir, 'b')
+
+
+def test_website_access_helpers(tmp_path):
+    user_dir = str(tmp_path) + '/'
+    for name in ('a', 'b', 'c'):
+        ff.create_website(user_dir, name)
+    ff.save_website_access(user_dir, {'a': qa.ALL, 'b': ['leser']})
+    assert ff.visible_websites(user_dir, 'leser') == ['a', 'b']
+    assert ff.visible_websites(user_dir, 'andere') == ['a']
+    assert ff.visible_websites(user_dir, '') == ['a', 'b', 'c']
+    assert ff.can_see_website(user_dir, '', 'c')
+    assert not ff.can_see_website(user_dir, 'leser', 'c')
+
+
+def test_site_api(student, leser):
+    c = client_for(student)
+    assert site_call(c, 'put', name='neu').status_code == 200
+    assert site_call(c, 'put', name='neu').status_code == 409
+    assert site_call(c, 'put', name='a/b').status_code == 400
+    assert site_call(c, 'put').status_code == 400
+    assert c.put('/api/website/site', data='no json', content_type='application/json').status_code == 400
+    assert json.loads(c.get('/api/website/list').content) == {'websites': [{'name': 'neu', 'files': ['index.html']}]}
+    assert site_call(c, 'post', old='neu', new='alt').status_code == 200
+    assert site_call(c, 'post', old='neu', new='x').status_code == 404
+    assert site_call(c, 'put', name='b').status_code == 200
+    assert site_call(c, 'post', old='alt', new='b').status_code == 409
+    assert site_call(c, 'post', old='alt', new='~b').status_code == 400
+    assert site_call(c, 'delete', name='alt').status_code == 200
+    assert site_call(c, 'delete', name='alt').status_code == 404
+    assert os.path.isdir(os.path.join(project_dir(student), '~website', 'alt_deleted'))
+    assert site_call(client_for(leser), 'put', name='x').status_code == 302
+    assert c.get('/api/website/site').status_code == 405
+
+
+# --------------------------------------------------------------------------------------
+# Rights matrix
+# --------------------------------------------------------------------------------------
+
+def test_matrix_post_saves_both_files(student, leser, sites):
+    directory = project_dir(student)
+    response = client_for(student).post('/db_users/access/', {'access': [
+        'leser:Frei', f'{qa.ALL}:Geheim', 'web:leser:geheim', f'web:{qa.ALL}:frei',
+        'web:leser:nix', 'web:fremd:alle', 'web:leser:frei_deleted']})
+    assert response.status_code == 302
+    assert qa.load_access(directory) == {'Frei': ['leser'], 'Geheim': qa.ALL}
+    assert ff.load_website_access(directory) == {'geheim': ['leser'], 'frei': qa.ALL}
+
+
+def test_matrix_page_shows_websites_without_queries(student, leser):
+    ff.create_website(project_dir(student), 'seite')
+    os.remove(os.path.join(project_dir(student), 'Frei.sql'))
+    os.remove(os.path.join(project_dir(student), 'Geheim.sql'))
+    content = client_for(student).get('/db_users/').content.decode()
+    assert 'value="web:leser:seite"' in content and f'value="web:{qa.ALL}:seite"' in content
+    assert 'Websites' in content
+
+
+def test_zip_roundtrip_merges_website_access(student, leser, sites):
+    directory = project_dir(student)
+    c = client_for(student)
+    data = c.get('/download_zip/').content
+    assert '_website_zugriff.json' in zipfile.ZipFile(io.BytesIO(data)).namelist()
+    ff.save_website_access(directory, {'frei': qa.ALL, 'geheim': ['leser']})  # changed after the export
+    ff.create_website(directory, 'neu')
+    ff.save_website_access(directory, {**ff.load_website_access(directory), 'neu': ['leser']})
+    c.post('/upload_zip/', {'zip_file': io.BytesIO(data)})
+    # the zip's entries win, the others stay
+    assert ff.load_website_access(directory) == {'frei': ['leser'], 'alle': qa.ALL, 'neu': ['leser'], 'geheim': ['leser']}
+
+
+# --------------------------------------------------------------------------------------
+# Navigation and login
+# --------------------------------------------------------------------------------------
+
+def nav(client):
+    return client.get('/overview/').content.decode()
+
+
+def test_nav_entry_depends_on_visible_websites(student, leser):
+    directory = project_dir(student)
+    page = client_for(leser).get('/website/').content.decode()
+    assert '>Website</a>' not in page and '>Websites</a>' not in page
+    ff.create_website(directory, 'eins')
+    ff.create_website(directory, 'zwei')
+    release(directory, 'eins', ['leser'])
+    page = client_for(leser).get('/website/').content.decode()
+    assert 'href="/website/eins/">Website</a>' in page
+    release(directory, 'zwei', qa.ALL)
+    page = client_for(leser).get('/website/').content.decode()
+    assert 'href="/website/">Websites</a>' in page
+    assert 'nav-link active' in page
+
+
+def test_nav_has_no_website_entry_for_admins(teacher, admin, student):
+    ff.create_website(project_dir(student), 'eins')
+    for user in (teacher, admin):
+        page = client_for(user).get('/user_management/').content.decode() if user is teacher else \
+            client_for(user).get('/admin_overview/').content.decode()
+        assert '>Website</a>' not in page
+
+
+def login(username, password, **extra):
+    from django.test import Client
+    return Client().post('/accounts/login/' + extra.get('query', ''), {'username': username, 'password': password})
+
+
+def test_login_redirect_depends_on_websites(student, teacher):
+    directory = project_dir(student)
+    result = create_db_users(student, ['leser'])
+    (username, password), = result.created
+    assert login(username, password)['Location'] == '/logged_in/'
+    assert client_for(User.objects.get(username=username)).get('/logged_in/')['Location'] == '/'  # no website
+    ff.create_website(directory, 'eins')
+    ff.create_website(directory, 'zwei')
+    release(directory, 'eins', ['leser'])
+    leser_client = client_for(User.objects.get(username=username))
+    assert leser_client.get('/logged_in/')['Location'] == '/website/eins/'
+    release(directory, 'zwei', qa.ALL)
+    assert leser_client.get('/logged_in/')['Location'] == '/'  # two websites: home
+    assert client_for(student).get('/logged_in/')['Location'] == '/'  # db-admin: home
+    release(directory, 'zwei', [])
+    release(directory, 'eins', ['leser'])
+    # an explicit next wins over everything
+    response = login(username, password, query='?next=/overview/')
+    assert response['Location'] == '/overview/'
 
 
 # --------------------------------------------------------------------------------------
@@ -339,22 +567,17 @@ def test_user_functions_execute_still_works(student, leser):
     assert 'Anna' in client_for(leser).get('/user_functions/execute/?file=Frei').content.decode()
 
 
-def test_serving_below_a_file_is_404(student):
-    ff.save_text(project_dir(student), 'index.html', INDEX)
-    assert client_for(student).get('/website/index.html/x.html').status_code == 404
-
-
 def test_image_is_not_listed_for_editing_but_can_be_deleted(student):
     c = client_for(student)
-    put(c, 'index.html', INDEX)
-    image = os.path.join(project_dir(student), '~website', 'logo.png')
+    put(c, 'seite/index.html', INDEX)
+    image = os.path.join(project_dir(student), '~website', 'seite', 'logo.png')
     with open(image, 'wb') as f:
         f.write(b'x')
-    assert json.loads(c.get('/api/website/list').content)['files'] == ['index.html']
-    assert c.get('/api/website/logo.png').status_code == 400
-    assert c.delete('/api/website/logo.png').status_code == 200
+    assert json.loads(c.get('/api/website/list').content)['websites'] == [{'name': 'seite', 'files': ['index.html']}]
+    assert c.get('/api/website/seite/logo.png').status_code == 400
+    assert c.delete('/api/website/seite/logo.png').status_code == 200
     assert not os.path.exists(image)
-    assert c.delete('/api/website/logo.png').status_code == 404
+    assert c.delete('/api/website/seite/logo.png').status_code == 404
 
 
 def test_query_with_infinite_value_is_valid_json(student):

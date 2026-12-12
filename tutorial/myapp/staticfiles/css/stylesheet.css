@@ -168,6 +168,10 @@ footer {
   padding-left: 28px;
 }
 
+.file-item-nested-2 {
+  padding-left: 46px;
+}
+
 .file-item-name {
   flex: 1 1 auto;
   min-width: 0;

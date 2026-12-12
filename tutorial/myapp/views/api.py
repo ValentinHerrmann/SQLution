@@ -366,8 +366,36 @@ def _frontend_handle(request, user_dir: str, path: str) -> HttpResponse:
 @login_required
 @user_passes_test(is_db_admin)
 def api_frontend_list(request) -> HttpResponse:
-    """List the editable files of the project website."""
-    return JsonResponse({'files': frontend_files.list_files(get_user_directory(request.user.username), editable=True)})
+    """List the websites of the project with their editable files (relative to the website)."""
+    return JsonResponse({'websites': frontend_files.list_files(get_user_directory(request.user.username), editable=True)})
+
+
+@require_http_methods(['PUT', 'POST', 'DELETE'])
+@login_required
+@user_passes_test(is_db_admin)
+def api_frontend_site(request) -> HttpResponse:
+    """PUT {name} creates, POST {old, new} renames, DELETE {name} deletes a website."""
+    user_dir = get_user_directory(request.user.username)
+    try:
+        body = json.loads(request.body.decode('utf-8'))
+        if request.method == "PUT":
+            frontend_files.create_website(user_dir, body['name'])
+        elif request.method == "POST":
+            frontend_files.rename_website(user_dir, body['old'], body['new'])
+        else:
+            frontend_files.delete_website(user_dir, body['name'])
+        return HttpResponse("Website saved successfully", status=200)
+    except TimeoutError:
+        return HttpResponse(MSG_BUSY, status=503)
+    except FileNotFoundError:
+        return HttpResponse("Website not found", status=404)
+    except FileExistsError:
+        return HttpResponse("A website with this name already exists", status=409)
+    except (ValueError, KeyError, TypeError):
+        return HttpResponse("Invalid website name", status=400)
+    except Exception as e:
+        print(f"Error in api_frontend_site: {e}")
+        return HttpResponse("Internal error while changing the website.", status=500)
 
 
 @require_http_methods(['GET', 'POST', 'PUT', 'DELETE'])

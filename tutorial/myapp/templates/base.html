@@ -76,6 +76,11 @@
               <a class="nav-link {% if request.resolver_match.url_name == 'sql_ide' %}active{% endif %}" href="{% url 'sql_ide' %}">SQL IDE</a>
             {% endif %}
           </li>
+          {% if my_websites %}
+            <li class="nav-item">
+              <a class="nav-link {% if request.path|slice:':9' == '/website/' %}active{% endif %}" href="{% if my_websites|length == 1 %}/website/{{ my_websites.0|urlencode }}/{% else %}/website/{% endif %}">{% if my_websites|length == 1 %}Website{% else %}Websites{% endif %}</a>
+            </li>
+          {% endif %}
           <li class="nav-item">
             {% if can_manage_db_users %}
               <a class="nav-link {% if request.resolver_match.url_name == 'db_users' %}active{% endif %}" href="{% url 'db_users' %}">Nutzer & Freigaben</a>

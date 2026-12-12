@@ -8,30 +8,42 @@ from django.views.decorators.http import require_POST
 
 from myapp.utils import account_management as am
 from myapp.utils import db_users as du
+from myapp.utils import frontend_files as ff
 from myapp.utils import query_access as qa
 from myapp.utils.directories import get_user_directory
 from myapp.utils.roles import can_manage_db_users
 
 PAGE = 'db_users'
+WEB_PREFIX = 'web:'  # checkbox values of websites: 'web:<short name or *>:<website>'
+
+
+def _row(name, label, value, names, prefix=''):
+    return {
+        'prefix': prefix,
+        'name': name,
+        'label': label,
+        'all': value == qa.ALL,
+        'cells': [{'user': n, 'checked': isinstance(value, list) and n in value} for n in names],
+    }
 
 
 def _matrix(directory, names):
     """{category: [{'name': query, 'label': name without category, 'all': bool, 'cells': [{'user': short name, 'checked': bool}]}]}
 
-    Same grouping as on the Nutzerfunktionen page: 'Kategorie - Name'.
+    Same grouping as on the Nutzerfunktionen page: folders.
     """
     access = qa.load_access(directory)
     matrix = {}
     for query in qa.list_queries(directory):
-        value = access.get(query)
         category, label = qa.split_category(query)
-        matrix.setdefault(category, []).append({
-            'name': query,
-            'label': label,
-            'all': value == qa.ALL,
-            'cells': [{'user': n, 'checked': isinstance(value, list) and n in value} for n in names],
-        })
+        matrix.setdefault(category, []).append(_row(query, label, access.get(query), names))
     return matrix
+
+
+def _website_matrix(directory, names):
+    """The rows of the group 'Websites'; their checkbox values start with WEB_PREFIX."""
+    access = ff.load_website_access(directory)
+    return [_row(site, site, access.get(site), names, WEB_PREFIX) for site in ff.list_websites(directory)]
 
 
 @login_required
@@ -45,11 +57,13 @@ def db_users(request):
         'online': str(u.pk) in online,
     } for u in du.db_users_of(admin).order_by('username')]
     names = [r['name'] for r in rows]
+    directory = get_user_directory(admin.username)
 
     return render(request, 'db_users.html', {
         'rows': rows,
         'names': names,
-        'matrix': _matrix(get_user_directory(admin.username), names),
+        'matrix': _matrix(directory, names),
+        'website_matrix': _website_matrix(directory, names),
         'all_value': qa.ALL,
         'login_prefix': f"{du.base_of(admin)}_",
         'new_passwords': request.session.pop('new_passwords', None),
@@ -137,23 +151,29 @@ def bulk_action(request):
     return redirect(PAGE)
 
 
+def _ticked(values, known, names):
+    """{item: access} from the posted '<who>:<item>' values; unknown items and users are ignored."""
+    ticked = {}
+    for value in values:
+        who, _, item = value.partition(':')  # short names never contain ':'
+        if item in known and (who == qa.ALL or who in names):
+            ticked.setdefault(item, set()).add(who)
+    return {i: qa.ALL if qa.ALL in who else sorted(who) for i, who in ticked.items()}
+
+
 @login_required
 @user_passes_test(can_manage_db_users)
 @require_POST
 @csrf_protect
 def save_access(request):
-    """Save the matrix. Each ticked box posts 'access' = '<short name or *>:<query>'."""
+    """Save the matrix. Each ticked box posts 'access' = '<short name or *>:<query>' or 'web:<who>:<website>' for websites."""
     directory = get_user_directory(request.user.username)
-    queries = set(qa.list_queries(directory))
     names = {du.short_name(u) for u in du.db_users_of(request.user)}
+    values = request.POST.getlist('access')
+    website_values = [v[len(WEB_PREFIX):] for v in values if v.startswith(WEB_PREFIX)]
+    query_values = [v for v in values if not v.startswith(WEB_PREFIX)]
 
-    ticked = {}
-    for value in request.POST.getlist('access'):
-        who, _, query = value.partition(':')  # short names never contain ':'
-        if query in queries and (who == qa.ALL or who in names):
-            ticked.setdefault(query, set()).add(who)
-
-    access = {q: qa.ALL if qa.ALL in who else sorted(who) for q, who in ticked.items()}
-    qa.save_access(directory, access)
+    qa.save_access(directory, _ticked(query_values, set(qa.list_queries(directory)), names))
+    ff.save_website_access(directory, _ticked(website_values, set(ff.list_websites(directory)), names))
     messages.success(request, 'Freigaben gespeichert.')
     return redirect(PAGE)

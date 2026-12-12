@@ -38,7 +38,7 @@ SQLution - Nutzer & Freigaben
 
     <h2>Nutzer & Freigaben</h2>
   </div>
-  <p class="um-hint">Lege Nutzer für dein Projekt an und bestimme, welche gespeicherten SQL-Abfragen sie unter „Nutzerfunktionen“ sehen. Nutzer können nichts am Projekt ändern.</p>
+  <p class="um-hint">Lege Nutzer für dein Projekt an und bestimme, welche gespeicherten SQL-Abfragen (unter „Nutzerfunktionen“) und welche Websites sie sehen. Nutzer können nichts am Projekt ändern.</p>
 
   {% for message in messages %}
     <div class="alert {% if message.tags == 'error' %}alert-danger{% elif message.tags == 'success' %}alert-success{% elif message.tags == 'warning' %}alert-warning{% else %}alert-info{% endif %}" role="alert">{{ message }}</div>
@@ -130,9 +130,9 @@ SQLution - Nutzer & Freigaben
   <div class="card um-card">
     <div class="card-body">
       <h6 class="card-title">Freigaben</h6>
-      <p class="um-hint">Neue Abfragen sieht zunächst niemand außer dir. „Alle“ gilt auch für Nutzer, die du später anlegst.</p>
-      {% if not matrix %}
-        <p class="um-hint mb-0">Noch keine gespeicherten SQL-Abfragen. Lege sie in der SQL IDE an.</p>
+      <p class="um-hint">Neue Abfragen und Websites sieht zunächst niemand außer dir. Eine Website kann nur Abfragen ausführen, die auch freigegeben sind. „Alle“ gilt auch für Nutzer, die du später anlegst.</p>
+      {% if not matrix and not website_matrix %}
+        <p class="um-hint mb-0">Noch keine gespeicherten SQL-Abfragen oder Websites. Lege sie in der SQL IDE an.</p>
       {% else %}
         <form method="post" action="{% url 'db_users_access' %}">
           {% csrf_token %}
@@ -140,7 +140,7 @@ SQLution - Nutzer & Freigaben
             <table class="table table-sm table-bordered access-matrix">
               <thead>
                 <tr>
-                  <th>Abfrage</th>
+                  <th>Abfrage / Website</th>
                   <th>Alle</th>
                   {% for name in names %}<th>{{ name }}</th>{% endfor %}
                 </tr>
@@ -149,15 +149,15 @@ SQLution - Nutzer & Freigaben
                 {% for category, queries in matrix.items %}
                   {% if category %}<tr class="category"><td colspan="{{ names|length|add:2 }}">{{ category }}</td></tr>{% endif %}
                   {% for query in queries %}
-                    <tr class="access-row">
-                      <td>{{ query.label }}</td>
-                      <td><input type="checkbox" class="access-all" name="access" value="{{ all_value }}:{{ query.name }}" aria-label="{{ query.name }}: alle" {% if query.all %}checked{% endif %}></td>
-                      {% for cell in query.cells %}
-                        <td><input type="checkbox" class="access-user" name="access" value="{{ cell.user }}:{{ query.name }}" aria-label="{{ query.name }}: {{ cell.user }}" {% if cell.checked %}checked{% endif %}></td>
-                      {% endfor %}
-                    </tr>
+                    {% include "_access_row.html" with row=query %}
                   {% endfor %}
                 {% endfor %}
+                {% if website_matrix %}
+                  <tr class="category"><td colspan="{{ names|length|add:2 }}">Websites</td></tr>
+                  {% for site in website_matrix %}
+                    {% include "_access_row.html" with row=site %}
+                  {% endfor %}
+                {% endif %}
               </tbody>
             </table>
           </div>

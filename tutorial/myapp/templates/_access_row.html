@@ -1,0 +1,7 @@
+<tr class="access-row">
+  <td>{{ row.label }}</td>
+  <td><input type="checkbox" class="access-all" name="access" value="{{ row.prefix }}{{ all_value }}:{{ row.name }}" aria-label="{{ row.name }}: alle" {% if row.all %}checked{% endif %}></td>
+  {% for cell in row.cells %}
+    <td><input type="checkbox" class="access-user" name="access" value="{{ row.prefix }}{{ cell.user }}:{{ row.name }}" aria-label="{{ row.name }}: {{ cell.user }}" {% if cell.checked %}checked{% endif %}></td>
+  {% endfor %}
+</tr>
