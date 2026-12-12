@@ -79,3 +79,10 @@ def can_use_frontend(user):
     if not (user and user.is_authenticated):
         return False
     return not (is_global_admin(user) or is_group_admin(user) or getattr(user, 'review_as_db_user', ''))
+
+
+def can_view_website(user):
+    """The website may be viewed by everyone who can use it, and by a group admin who reviews a project (read only)."""
+    if not (user and user.is_authenticated):
+        return False
+    return can_use_frontend(user) or bool(getattr(user, 'review_as_db_user', ''))

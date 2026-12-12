@@ -1,12 +1,13 @@
-"""The own frontend (HTML/CSS/JS) of a project, stored in '<project>/frontend/'.
+"""The own frontend (HTML/CSS/JS) of a project, stored in '<project>/~website/'.
 
-The db-admin edits the files in the IDE; SQLution serves them at '/frontend/<path>'.
+The db-admin edits the files in the IDE; SQLution serves them at '/website/<path>'.
 """
 import os
 
 from myapp.utils.directories import fullpath
 
-FRONTEND_FOLDER = 'frontend'
+# '~' makes it no query folder (see query_access._is_hidden_folder), so a SQL folder 'frontend' is possible
+WEBSITE_FOLDER = '~website'
 TEXT_TYPES = {
     '.html': 'text/html; charset=utf-8',
     '.css': 'text/css; charset=utf-8',
@@ -29,7 +30,7 @@ TMP_EXT = '.tmp'
 
 
 def frontend_dir(user_dir: str) -> str:
-    return fullpath(user_dir, FRONTEND_FOLDER)
+    return fullpath(user_dir, WEBSITE_FOLDER)
 
 
 def content_type(path: str) -> str:
@@ -53,15 +54,15 @@ def _file(user_dir: str, path: str, editable: bool = True) -> str:
     return fullpath(frontend_dir(user_dir), check_path(path, editable))
 
 
-def list_files(user_dir: str) -> list:
-    """Relative paths ('css/style.css') of all files that can be edited or served, sorted."""
+def list_files(user_dir: str, editable: bool = False) -> list:
+    """Relative paths ('css/style.css') of all files that can be served (editable=True: only the editable ones), sorted."""
     base = frontend_dir(user_dir)
     found = []
     for root, _dirs, files in os.walk(base):
         for name in files:
             relative = os.path.relpath(os.path.join(root, name), base).replace(os.sep, '/')
             try:
-                check_path(relative, editable=False)
+                check_path(relative, editable=editable)
             except ValueError:
                 continue  # temp files, dotfiles, other types
             found.append(relative)
@@ -97,7 +98,7 @@ def save_text(user_dir: str, path: str, content: str) -> None:
 
 def delete_file(user_dir: str, path: str) -> bool:
     """True if the file was deleted, False if it did not exist."""
-    target = _file(user_dir, path)
+    target = _file(user_dir, path, editable=False)  # images can be deleted too
     if not os.path.isfile(target):
         return False
     os.remove(target)

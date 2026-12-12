@@ -1,4 +1,5 @@
 import json
+import math
 import sqlite3
 from django.http import HttpResponse, JsonResponse
 from django.urls import get_resolver
@@ -15,6 +16,9 @@ MSG_BUSY = "Server busy, please try again"
 NO_DIAGRAM_SAVED = "Kein Diagramm gespeichert."
 MSG_INVALID_PATH = "Invalid file path"
 MSG_NO_QUERY = "Query not found"
+MSG_FILE_NOT_FOUND = "File not found"
+MSG_FORBIDDEN = "Forbidden"
+REASON_MAX_LENGTH = 200  # AuditLog.forced_reason
 MSG_BAD_BODY = "Invalid request body"
 AUDIT_FORBIDDEN_QUERY = 'FORBIDDEN_QUERY'
 
@@ -88,7 +92,7 @@ def api_sql(request, filename:str) -> HttpResponse:
             if deleted:
                 query_access.remove_query(user_dir, filename, lock_held=True)  # api_sql holds the lock
                 return HttpResponse("File deleted successfully", status=200)
-            return HttpResponse("File not found", status=404)
+            return HttpResponse(MSG_FILE_NOT_FOUND, status=404)
         
         return HttpResponse("Internal Server Error", status=500)
     except Exception as e:
@@ -111,7 +115,7 @@ def api_sql_rename(request) -> HttpResponse:
     except TimeoutError:
         return HttpResponse(MSG_BUSY, status=503)
     except FileNotFoundError:
-        return HttpResponse("File not found", status=404)
+        return HttpResponse(MSG_FILE_NOT_FOUND, status=404)
     except FileExistsError:
         return HttpResponse("A file with this name already exists", status=409)
     except ValueError:
@@ -352,18 +356,18 @@ def _frontend_handle(request, user_dir: str, path: str) -> HttpResponse:
         try:
             return _frontend_response(frontend_files.read_text(user_dir, path), user_dir, path)
         except FileNotFoundError:
-            return HttpResponse("File not found", status=404)
+            return HttpResponse(MSG_FILE_NOT_FOUND, status=404)
     if frontend_files.delete_file(user_dir, path):
         return HttpResponse("File deleted successfully", status=200)
-    return HttpResponse("File not found", status=404)
+    return HttpResponse(MSG_FILE_NOT_FOUND, status=404)
 
 
 @require_http_methods(['GET'])
 @login_required
 @user_passes_test(is_db_admin)
 def api_frontend_list(request) -> HttpResponse:
-    """List the files of the project frontend."""
-    return JsonResponse({'files': frontend_files.list_files(get_user_directory(request.user.username))})
+    """List the editable files of the project website."""
+    return JsonResponse({'files': frontend_files.list_files(get_user_directory(request.user.username), editable=True)})
 
 
 @require_http_methods(['GET', 'POST', 'PUT', 'DELETE'])
@@ -373,7 +377,7 @@ def api_frontend(request, filename: str) -> HttpResponse:
     """GET reads, PUT creates (409 if it exists), POST saves (409 if the file was changed meanwhile), DELETE removes a frontend file."""
     user_dir = get_user_directory(request.user.username)
     try:
-        frontend_files.check_path(filename)
+        frontend_files.check_path(filename, editable=request.method != 'DELETE')  # images can be deleted
     except ValueError:
         return HttpResponse(MSG_INVALID_PATH, status=400)
     try:
@@ -394,19 +398,23 @@ def api_frontend(request, filename: str) -> HttpResponse:
 # --------------------------------------------------------------------------------------
 
 def _json_value(value):
-    """SQLite values as JSON values (BLOBs are not sent)."""
-    return f"<{len(value)} Bytes>" if isinstance(value, bytes) else value
+    """SQLite values as JSON values (BLOBs are not sent, inf and nan become null)."""
+    if isinstance(value, bytes):
+        return f"<{len(value)} Bytes>"
+    if isinstance(value, float) and not math.isfinite(value):
+        return None  # inf and nan are no valid JSON
+    return value
 
 
 def _query_forbidden(request, name: str) -> HttpResponse:
-    log_audit_event(request.user, AUDIT_FORBIDDEN_QUERY, request, f"Abfrage {name}")
-    return JsonResponse({'error': 'Forbidden'}, status=403)
+    log_audit_event(request.user, AUDIT_FORBIDDEN_QUERY, request, f"Abfrage {name}"[:REASON_MAX_LENGTH])
+    return JsonResponse({'error': MSG_FORBIDDEN}, status=403)
 
 
 def _query_context(request, name):
     """(user_dir, error response) for a query of the viewer; name None = no specific query."""
     if not can_use_frontend(request.user):
-        return None, JsonResponse({'error': 'Forbidden'}, status=403)
+        return None, JsonResponse({'error': MSG_FORBIDDEN}, status=403)
     user_dir = get_user_directory(request.user.username)
     if name is None:
         return user_dir, None
@@ -443,7 +451,7 @@ def api_query_info(request) -> HttpResponse:
         return error
     try:
         return JsonResponse(saved_queries.query_info(user_dir, request.user.username, name))
-    except FileNotFoundError:
+    except (ValueError, FileNotFoundError):
         return JsonResponse({'error': MSG_NO_QUERY}, status=404)
     except saved_queries.SUBQUERY_ERRORS as e:
         return JsonResponse({'error': api_utils.subquery_error_message(e)}, status=400)
@@ -472,7 +480,7 @@ def api_query_run(request) -> HttpResponse:
         return error
     try:
         result = saved_queries.run_saved_query(user_dir, request.user.username, name, values)
-    except FileNotFoundError:
+    except (ValueError, FileNotFoundError):
         return JsonResponse({'error': MSG_NO_QUERY}, status=404)
     result['rows'] = [[_json_value(v) for v in row] for row in result['rows']]
     return JsonResponse(result, status=400 if result['error'] else 200)

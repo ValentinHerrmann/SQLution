@@ -10,8 +10,8 @@ Du kannst für dein Projekt eine **eigene Website** mit HTML, CSS und JavaScript
 ## 2. Dateien anlegen und aufrufen
 
 - Im SQL-Editor gibt es den Bereich **"Frontend (Website)"**. Erlaubt sind `.html`, `.css`, `.js`, `.json` und `.txt`, auch in Unterordnern (z. B. `css/style.css`).
-- Bilder kannst du nicht im Editor anlegen. Leg sie in der Projekt-ZIP in den Ordner `frontend/` und importiere die ZIP. Die Website ist auch im ZIP-Export enthalten.
-- `https://sqlution.de/frontend/` zeigt deine `index.html`, andere Dateien liegen unter `/frontend/<pfad>`. Relative Links wie `href="css/style.css"` funktionieren.
+- Bilder kannst du nicht im Editor anlegen. Leg sie in der Projekt-ZIP in den Ordner `~website/` und importiere die ZIP. Die Website ist auch im ZIP-Export enthalten.
+- `https://sqlution.de/website/` zeigt deine `index.html`, andere Dateien liegen unter `/website/<pfad>`. Relative Links wie `href="css/style.css"` funktionieren.
 - Der Button mit der Weltkugel im SQL-Editor öffnet die Website in einem neuen Tab.
 
 ## 3. Woher kommen die Daten?
@@ -87,7 +87,7 @@ Nach **30 Minuten ohne Aktivität** läuft die Sitzung ab. Dann leitet der Serve
 
 ```js
 if (response.redirected) {
-  location.href = '/accounts/login/?next=/frontend/'
+  location.href = '/accounts/login/?next=/website/'
 }
 ```
 
@@ -143,7 +143,7 @@ function getCookie(name) {
 
 function redirectIfLoggedOut(response) {
   if (response.redirected) {
-    location.href = '/accounts/login/?next=/frontend/'
+    location.href = '/accounts/login/?next=/website/'
     return true
   }
   return false

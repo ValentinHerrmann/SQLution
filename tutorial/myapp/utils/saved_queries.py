@@ -23,7 +23,8 @@ def may_see(user_dir: str, suffix: str, name: str) -> bool:
 
 
 def read_query(user_dir: str, name: str) -> str:
-    """The SQL of a saved query. Raises FileNotFoundError if it does not exist."""
+    """The SQL of a saved query. Raises ValueError for an invalid name and FileNotFoundError if it does not exist."""
+    query_access.check_name(name)
     with open(fullpath(user_dir, f"{name}.sql"), "r") as f:
         return f.read()
 

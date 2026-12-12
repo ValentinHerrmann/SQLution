@@ -57,6 +57,10 @@ def user_functions_execute(request):
         if sqlfile is not None and sqlfile != '':
             dir = get_user_directory(request.user.username)
             suffix = viewer_suffix(request)
+            try:
+                query_access.check_name(sqlfile)
+            except ValueError:
+                return HttpResponse("Ungültiger Abfragename.", status=400)
             if not saved_queries.may_see(dir, suffix, sqlfile):
                 logout(request)
                 messages.error(request, 'Du hast versucht auf eine SQL-Abfrage zuzugreifen, auf die du nicht zugreifen darfst. Du wurdest aus Sicherheitsgründen abgemeldet.')

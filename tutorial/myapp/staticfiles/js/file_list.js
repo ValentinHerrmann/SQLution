@@ -7,7 +7,9 @@ let versionOnLoad = "";
 let loadRequestId = 0; // a response for an older click must not overwrite what a newer click loaded
 let loadedFiles = []; // filenames of the last loaded file list (needed to count the files of a folder)
 let loadedFolders = []; // folder names of the last loaded file list (offered when moving a file)
-let loadedFrontend = []; // files of the project website (frontend/), listed in their own section
+let loadedFrontend = []; // files of the project website (~website/), listed in their own section
+let frontendAvailable = false; // true once the website file list was loaded (the section is hidden otherwise)
+let openFileIsFrontend = false; // kind of the open file, fixed when it is opened (a failing list reload must not change it)
 const FRONTEND_EXTENSIONS = ['html', 'css', 'js', 'json', 'txt'];
 const FRONTEND_TITLE = 'Frontend (Website)';
 const FRONTEND_INDEX = 'index.html';
@@ -37,7 +39,7 @@ const FRONTEND_STARTER = `<!DOCTYPE html>
       });
       // Sitzung abgelaufen: zur Anmeldung weiterleiten
       if (resp.redirected) {
-        location.href = '/accounts/login/?next=/frontend/';
+        location.href = '/accounts/login/?next=/website/';
         return null;
       }
       return await resp.json(); // {columns, rows, error}
@@ -69,9 +71,10 @@ const FRONTEND_STARTER = `<!DOCTYPE html>
 
 /**
  * @param {string} f - Filename
- * @returns {boolean} True if the file belongs to the project website (frontend/) and not to the SQL files
+ * @returns {boolean} True if the file belongs to the project website (~website/) and not to the SQL files
  */
 function fileList_isFrontend(f) {
+    if (f === filenameOnLoad) return openFileIsFrontend;
     return loadedFrontend.includes(f);
 }
 
@@ -82,7 +85,7 @@ function fileList_isFrontend(f) {
  */
 function fileList_url(f) {
     const encode = (name) => name.split('/').map(encodeURIComponent).join('/');
-    if (fileList_isFrontend(f)) return `/api/frontend/${encode(f)}`;
+    if (fileList_isFrontend(f)) return `/api/website/${encode(f)}`;
     return `/api/sql/${encode(f.replace(/\.sql$/i, ''))}.sql`;
 }
 
@@ -109,10 +112,11 @@ function fileList_headers() {
  * @param {string} name - Filename ('' if no file is open)
  */
 function fileList_setFilename(name) {
+    openFileIsFrontend = loadedFrontend.includes(name);
     filenameOnLoad = name;
     const label = document.getElementById('current-file-name');
     if (label) label.textContent = name;
-    globalThis.applyEditorMode?.(name, fileList_isFrontend(name));
+    globalThis.applyEditorMode?.(name, openFileIsFrontend);
 }
 
 /**
@@ -490,7 +494,7 @@ function fileList_prepareOuterScope() {
  */
 async function fileList_loadFrontend() {
     try {
-        const resp = await fetch('/api/frontend/list');
+        const resp = await fetch('/api/website/list');
         if (!resp.ok) return null;
         return (await resp.json()).files || [];
     } catch (err) {
@@ -577,8 +581,11 @@ async function loadFileList() {
         const data = await fileList_loadData();
         loadedFiles = data.files;
         loadedFolders = data.folders;
-        loadedFrontend = data.frontend ?? [];
-        document.getElementById('open-website-btn')?.toggleAttribute('hidden', data.frontend === null);
+        if (data.frontend !== null) {
+            loadedFrontend = data.frontend; // a failing reload keeps the last list
+            frontendAvailable = true;
+        }
+        document.getElementById('open-website-btn')?.toggleAttribute('hidden', !frontendAvailable);
 
         ul.innerHTML = '';
         let firstLi = null;
@@ -589,7 +596,7 @@ async function loadFileList() {
         for (const folder of loadedFolders) {
             fileList_appendFolder(ul, folder);
         }
-        if (data.frontend !== null) fileList_appendFrontend(ul);
+        if (frontendAvailable) fileList_appendFrontend(ul);
 
         if (firstLi) {
             await loadFileIntoEditor(loadedFiles[0], firstLi);

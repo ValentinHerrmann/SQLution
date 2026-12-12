@@ -32,7 +32,7 @@ tags:
   - name: SQL Files
     description: Manage SQL query files
   - name: Frontend Files
-    description: Manage the own HTML/CSS/JS frontend of a project (db-admin only), served at /frontend/
+    description: Manage the own HTML/CSS/JS frontend of a project (db-admin only), served at /website/
   - name: Query API
     description: Run saved queries from the project frontend (db-admin and db-users; not for global or group admins)
   - name: SQL Execution
@@ -211,12 +211,12 @@ paths:
         '500':
           description: Error deleting file
 
-  /api/frontend/list:
+  /api/website/list:
     get:
       tags:
         - Frontend Files
       summary: List frontend files
-      description: Relative paths of all files in the frontend folder of the project (db-admin only)
+      description: Relative paths of all editable files in the website folder of the project (db-admin only)
       operationId: listFrontendFiles
       security:
         - sessionAuth: []
@@ -234,12 +234,12 @@ paths:
                       type: string
                     example: ["index.html", "css/style.css"]
 
-  /api/frontend/{path}:
+  /api/website/{path}:
     parameters:
       - name: path
         in: path
         required: true
-        description: Relative path in the frontend folder (.html, .css, .js, .json, .txt; no dotfiles, no '..')
+        description: Relative path in the website folder (~website) (.html, .css, .js, .json, .txt; no dotfiles, no '..')
         schema:
           type: string
           example: "css/style.css"
@@ -332,12 +332,12 @@ paths:
         '404':
           description: File not found
 
-  /frontend/{path}:
+  /website/{path}:
     get:
       tags:
         - Frontend Files
       summary: Serve a frontend file
-      description: Serves a file of the own project's frontend; /frontend/ serves index.html. Also images (.svg .png .jpg .jpeg .gif .webp .ico). Sent with X-Content-Type-Options nosniff.
+      description: Serves a file of the own project's frontend; /website/ serves index.html. Also images (.svg .png .jpg .jpeg .gif .webp .ico). Sent with X-Content-Type-Options nosniff.
       operationId: serveFrontendFile
       security:
         - sessionAuth: []
