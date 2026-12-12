@@ -1,48 +1,29 @@
-# Eigene Website mit SQLution bauen (Frontend)
+# Eigene Website mit SQLution bauen
 
-Mit SQLution kannst du nicht nur Datenbanken modellieren und abfragen, sondern auch eine **eigene kleine Website** bauen, die deine Datenbank benutzt. Du schreibst HTML, CSS und JavaScript, SQLution liefert die Daten.
+Du kannst für dein Projekt eine **eigene Website** mit HTML, CSS und JavaScript bauen. Die Daten holt sie sich aus deinen gespeicherten Abfragen.
 
 ## 1. Wer darf was?
 
-- Die Website baut der **Projekt-Admin-Account** (`<projekt>_admin`).
-- Öffnen können sie nur Accounts **desselben Projekts**: `<projekt>_admin` und die Datenbank-Nutzer `<projekt>_<name>`.
-- Lehrkräfte bzw. Gruppenadmins sehen die Website nicht direkt. Sie können aber die Projekt-ZIP herunterladen und die Website so ansehen.
+- Die Website baut der Account `<projekt>_admin`.
+- Öffnen können sie nur Accounts desselben Projekts: `<projekt>_admin` und die Datenbank-Nutzer `<projekt>_<name>`.
 
-## 2. Wo lege ich Dateien an?
+## 2. Dateien anlegen und aufrufen
 
-Im SQL-Editor (SQL IDE) gibt es den Bereich **"Frontend (Website)"**. Dort legst du Dateien an:
+- Im SQL-Editor gibt es den Bereich **"Frontend (Website)"**. Erlaubt sind `.html`, `.css`, `.js`, `.json` und `.txt`, auch in Unterordnern (z. B. `css/style.css`).
+- Bilder kannst du nicht im Editor anlegen. Leg sie in der Projekt-ZIP in den Ordner `frontend/` und importiere die ZIP. Die Website ist auch im ZIP-Export enthalten.
+- `https://sqlution.de/frontend/` zeigt deine `index.html`, andere Dateien liegen unter `/frontend/<pfad>`. Relative Links wie `href="css/style.css"` funktionieren.
+- Der Button mit der Weltkugel im SQL-Editor öffnet die Website in einem neuen Tab.
 
-- Erlaubt: `.html`, `.css`, `.js`, `.json`, `.txt`
-- Unterordner sind möglich, z. B. `css/style.css` oder `js/app.js`.
-- **Bilder** (`.svg .png .jpg .jpeg .gif .webp .ico`) kannst du nicht im Editor anlegen. Lade sie stattdessen über die Projekt-ZIP hoch: Lege sie im Ordner `frontend/` ab und importiere die ZIP.
-- Die ganze Website gehört zum **ZIP-Export/-Import** deines Projekts (Ordner `frontend/`). So kannst du sie sichern oder weitergeben.
+## 3. Woher kommen die Daten?
 
-## 3. Wie rufe ich die Website auf?
+Die Website führt **nur gespeicherte Abfragen** aus, kein freies SQL.
 
-- `https://sqlution.de/frontend/` zeigt deine `index.html`.
-- Andere Dateien findest du unter `/frontend/<pfad>`, z. B. `/frontend/css/style.css`.
-- Im SQL-Editor öffnet der Button mit der Weltkugel (🌐, "Website öffnen") deine Website in einem neuen Tab.
-- Relative Links funktionieren: `<link rel="stylesheet" href="css/style.css">`.
+- Datenbank-Nutzer dürfen nur Abfragen ausführen, die für sie freigegeben sind (wie bei den Nutzerfunktionen).
+- Der Name einer Abfrage ist der Name aus dem SQL-Editor, z. B. `Kunden/Liste`.
+- Platzhalter funktionieren wie in den Nutzerfunktionen. Ihre Werte schickst du in `values` mit.
+- Auch schreibende Abfragen (INSERT, UPDATE, DELETE) rufst du so auf.
 
-## 4. Woher kommen die Daten?
-
-Deine Website darf **kein freies SQL** ausführen. Sie darf nur **gespeicherte Abfragen** ausführen, die du in der SQL-IDE angelegt hast.
-
-- Als Projekt-Admin darfst du alle Abfragen deines Projekts ausführen.
-- **Datenbank-Nutzer** dürfen nur Abfragen ausführen, die der Projekt-Admin für sie **freigegeben** hat. Die Freigabe funktioniert wie bei den Nutzerfunktionen (Seite "Nutzer & Freigaben").
-- Platzhalter in Abfragen werden über `values` befüllt:
-  - `{eingabe}` ist ein Textfeld.
-  - `{name}[SELECT ...]` ist ein Dropdown, dessen Optionen aus dem SQL kommen.
-  - Der Wert wird genau so in das SQL eingesetzt. Bei Text musst du darum selbst Anführungszeichen setzen: `'{stadt}'`. Bei Zahlen nicht: `{id}`. Ein `'` im eingegebenen Text wird automatisch verdoppelt.
-- Abfrage-Namen sind so geschrieben, wie sie im SQL-Editor heißen: `Liste`, oder in einem Ordner `Ordner/Name` (z. B. `Kunden/Liste`). Welche Namen es gibt, liefert `/api/query/list`.
-
-Beispiel einer gespeicherten Abfrage mit Platzhalter (Name: `Kunden/Nach Stadt`):
-
-```sql
-SELECT id, name FROM kunde WHERE stadt = '{stadt}';
-```
-
-## 5. Die API
+## 4. Die API
 
 Alle Antworten sind JSON. Die Website läuft auf derselben Domain wie SQLution. Die Anmeldung ist die normale SQLution-Anmeldung, das Cookie wird automatisch mitgeschickt.
 
@@ -110,7 +91,7 @@ if (response.redirected) {
 }
 ```
 
-## 6. Vollständiges Minimalbeispiel
+## 5. Vollständiges Beispiel
 
 Drei Dateien: `index.html`, `js/app.js` und `css/style.css`. Die Seite listet deine Abfragen in einem Dropdown, zeigt die nötigen Eingabefelder, führt die Abfrage aus und zeigt das Ergebnis als Tabelle.
 
@@ -303,47 +284,19 @@ th {
 }
 ```
 
-## 7. Daten ändern (INSERT / UPDATE / DELETE)
-
-Auch **schreibende Abfragen** funktionieren, wenn du sie als gespeicherte Abfrage mit Platzhaltern anlegst. Beispiel "Neuen Kunden anlegen":
-
-```sql
-INSERT INTO kunde (name, stadt) VALUES ('{name}', '{stadt}');
-```
-
-Die Website ruft sie wie jede andere Abfrage auf:
-
-```js
-await fetch('/api/query/run', {
-  method: 'POST',
-  headers: {
-    'Content-Type': 'application/json',
-    'X-CSRFToken': getCookie('csrftoken'),
-  },
-  body: JSON.stringify({
-    name: 'Kunden/Neuen Kunden anlegen',
-    values: { name: 'Max', stadt: 'Berlin' },
-  }),
-})
-```
-
-Denk daran, die Abfrage für Datenbank-Nutzer freizugeben, wenn auch sie damit Daten ändern dürfen sollen.
-
-## 8. Grenzen
+## 6. Grenzen
 
 - Keine eigene Serverlogik (kein PHP, kein Python).
 - Keine externen Domains oder APIs für die Daten.
-- Kein freies SQL aus der Website, nur gespeicherte Abfragen.
 - Externe Bibliotheken per CDN-`<script>`-Tag sind technisch möglich. Wir empfehlen aber reines JavaScript wie oben, dann verstehst du jede Zeile.
 
-## 9. Fehlersuche
+## 7. Fehlersuche
 
 | Problem | Was tun? |
 |---------|----------|
-| **Nichts passiert** | Öffne die Browser-Konsole (**F12**, Reiter "Konsole" und "Netzwerk"). Dort stehen JavaScript-Fehler und die Antworten des Servers. |
-| **403** bei einer Abfrage | Die Abfrage ist für deinen Account nicht freigegeben (oder der Name ist falsch geschrieben). Der Projekt-Admin muss sie unter "Nutzer & Freigaben" freigeben. |
-| **403 "CSRF verification failed"** | Der Header `X-CSRFToken` fehlt oder ist falsch. Prüfe `getCookie('csrftoken')`. Lade die Seite neu, falls das Cookie fehlt. |
-| **404** | Den Abfrage-Namen gibt es nicht. Prüfe Schreibweise, Leerzeichen und Ordner (`Ordner/Name`) und nutze `encodeURIComponent` bei `/info`. |
-| **400** | SQL-Fehler. Der Text steht in `error`. Teste die Abfrage zuerst in der SQL-IDE. |
-| **Plötzlich Login-Seite** | Die Sitzung ist nach 30 Minuten abgelaufen. Melde dich neu an und prüfe `response.redirected` im JS (siehe oben). |
-| **CSS/JS wird nicht geladen** | Prüfe die Pfade (relativ zu `index.html`) und die Schreibweise der Dateinamen. |
+| **Nichts passiert** | Browser-Konsole öffnen (**F12**, Reiter "Konsole" und "Netzwerk"). Dort stehen JavaScript-Fehler und die Antworten des Servers. |
+| **403 "CSRF verification failed"** | Der Header `X-CSRFToken` fehlt oder ist falsch. Seite neu laden, falls das Cookie fehlt. |
+| **403** bei einer Abfrage | Die Abfrage ist für deinen Account nicht freigegeben oder der Name ist falsch geschrieben. |
+| **404** | Die Abfrage gibt es nicht. `encodeURIComponent` bei `/info` nicht vergessen. |
+| **400** | SQL-Fehler, der Text steht in `error`. Teste die Abfrage im SQL-Editor. |
+| **Plötzlich Login-Seite** | Die Sitzung ist abgelaufen (siehe oben). |
