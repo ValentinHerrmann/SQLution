@@ -69,3 +69,20 @@ def managed_queryset(actor):
     if is_group_admin(actor):
         return User.objects.filter(profile__managed_by=actor)
     return User.objects.none()
+
+
+def can_use_frontend(user):
+    """The own frontend of a project (and its query API) is for db-admins and db-users, not for global/group admins.
+
+    Not while reviewing a db-user either.
+    """
+    if not (user and user.is_authenticated):
+        return False
+    return not (is_global_admin(user) or is_group_admin(user) or getattr(user, 'review_as_db_user', ''))
+
+
+def can_view_website(user):
+    """The website may be viewed by everyone who can use it, and by a group admin who reviews a project (read only)."""
+    if not (user and user.is_authenticated):
+        return False
+    return can_use_frontend(user) or bool(getattr(user, 'review_as_db_user', ''))

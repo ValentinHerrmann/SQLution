@@ -71,7 +71,7 @@ class _FakeCursor:
     description = None
     def fetchall(self):
         return []
-def runSql(sql, username):
+def runSql(sql, username, authorizer=None):
     return _FakeCursor()
 stub_sql.runSql = runSql
 def create_db(sql, username):

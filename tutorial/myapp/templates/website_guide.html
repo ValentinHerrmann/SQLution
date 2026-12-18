@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}
+SQLution - Eigene Website bauen
+{% endblock %}
+{% block content %}
+<style>
+  .guide { max-width: 900px; margin: 0 auto; padding-bottom: 2rem; }
+  .guide h2 { margin-top: 2rem; }
+  .guide pre {
+    background-color: var(--bg-tertiary);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    padding: 0.75rem;
+    overflow-x: auto;
+  }
+  .guide pre code { color: inherit; }
+  /* Ace (static_highlight) replaces the code with .ace_static_highlight */
+  .guide pre:has(.ace_static_highlight) { background-color: #141414; padding: 0.5rem; }
+  .guide .ace_static_highlight { font-size: 0.85rem; line-height: 1.45; background: transparent; }
+  .guide .ace_static_highlight .ace_line { white-space: pre-wrap; }
+  @media print {
+    nav, footer, .navbar, .btn, .no-print { display: none !important; }
+    html, body, .main-content { display: block !important; height: auto !important; overflow: visible !important; }
+    .guide { max-width: none; }
+    .guide pre, .guide .ace_static_highlight { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .guide pre { white-space: pre-wrap; break-inside: avoid; overflow: visible; }
+    .guide h1, .guide h2, .guide h3 { break-after: avoid; }
+    .guide table, .guide tr { break-inside: avoid; }
+  }
+</style>
+<div class="guide mt-3">
+  <h1>Eigene Website mit SQLution bauen</h1>
+  <p>
+    Du kannst für dein Projekt eigene Websites mit HTML, CSS und JavaScript bauen.
+    Die Daten holt sich die Website aus deinen gespeicherten Abfragen.
+    Dafür brauchst du Kenntnisse in HTML, CSS und JavaScript.
+  </p>
+
+  <h2>1. Wer darf was?</h2>
+  <ul>
+    <li>Websites bauen darf der Account <code>&lt;projekt&gt;_admin</code>.</li>
+    <li>Öffnen dürfen sie <code>&lt;projekt&gt;_admin</code> und die Datenbank-Nutzer <code>&lt;projekt&gt;_&lt;name&gt;</code> desselben Projekts.</li>
+    <li>
+      Unter <i>„Nutzer &amp; Freigaben“</i> im Bereich <i>„Websites“</i> legst du fest, wer welche Website sehen darf.
+      Die Website <b>und</b> ihre Abfragen müssen freigegeben sein. Ein Nutzer braucht beides.
+      Unterseiten, CSS, JS und Bilder haben dieselbe Freigabe wie die Website.
+    </li>
+  </ul>
+
+  <h2>2. Websites und Dateien anlegen</h2>
+  <ul>
+    <li>
+      Im SQL-Editor gibt es den Bereich <i>„Frontend (Website)“</i>. Mit <i>„+“</i> legst du eine neue Website mit dem Beispiel an.
+      Der Name darf kein <code>/</code> enthalten und nicht mit <code>.</code> oder <code>~</code> beginnen.
+    </li>
+    <li>In einer Website fügst du mit <i>„+“</i> Dateien hinzu. Erlaubt sind <code>.html</code>, <code>.css</code>, <code>.js</code>, <code>.json</code> und <code>.txt</code>, auch in Unterordnern (z. B. <code>css/style.css</code>).</li>
+    <li>Jede Website hat Buttons zum Öffnen (Globus), Umbenennen und Löschen.</li>
+    <li>Bilder legst du nicht im Editor an. Packe sie in die Projekt-ZIP in den Ordner <code>~website/&lt;name&gt;/</code> und importiere die ZIP.</li>
+    <li>Die Website erreichst du unter <code>/website/&lt;name&gt;/</code>, eine Übersicht aller Websites unter <code>/website/</code>. Relative Links wie <code>href="css/style.css"</code> funktionieren.</li>
+  </ul>
+
+  <h2>3. Das Beispiel</h2>
+  <p>
+    Das Beispiel besteht aus vier Dateien: <code>index.html</code> (Aufbau), <code>css/style.css</code> (Aussehen),
+    <code>js/app.js</code> (Verhalten) und <code>img/logo.svg</code> (Bild).
+    Es führt die Abfrage <i>„Abfrage“</i> aus und zeigt das Ergebnis als Tabelle.
+    Anmeldung und Sicherheit übernimmt <code>/website/~sqlution.js</code>, das SQLution automatisch bereitstellt. Du musst dich nicht darum kümmern.
+  </p>
+  <p>
+    <b>Wichtig:</b> Daten schreibst du mit <code>textContent</code>, nicht mit <code>innerHTML</code>.
+    Sonst könnte jemand HTML oder Skripte in die Datenbank schreiben, die dann bei allen anderen ausgeführt werden (XSS).
+  </p>
+  {% for file in starter_files %}
+  <h3 class="h5 mt-4"><code>{{ file.name }}</code></h3>
+  <pre><code data-lang="{{ file.lang }}">{{ file.content }}</code></pre>
+  {% endfor %}
+
+  <h2>4. Die Hilfsfunktionen</h2>
+  <p>Die Website führt nur gespeicherte Abfragen aus, kein freies SQL. Dafür gibt es das globale Objekt <code>SQLution</code>. Bei Fehlern wirft jede Funktion einen <code>Error</code> mit einer Meldung.</p>
+  <pre><code data-lang="javascript">// Alle Abfragen, die du ausführen darfst
+const abfragen = await SQLution.listQueries()
+// [{ name: 'Kunden/Liste', category: 'Kunden', label: 'Liste' }]
+
+// Welche Eingaben braucht eine Abfrage?
+const info = await SQLution.queryInfo('Kunden/Liste')
+// { inputs: ['stadt'], dropdowns: [{ name: 'kategorie', options: [{ value: '1', label: '1, Obst' }] }] }
+
+// Abfrage ausführen, Werte für die Platzhalter mitgeben
+const { columns, rows } = await SQLution.runQuery('Kunden/Liste', { stadt: 'Berlin' })</code></pre>
+  <ul>
+    <li><code>inputs</code> sind Textfelder, <code>dropdowns</code> enthalten pro Dropdown den <code>name</code> und die <code>options</code>. Der <code>value</code> wird eingesetzt, das <code>label</code> zeigst du an.</li>
+    <li>Platzhalter <code>{name}</code> werden unverändert eingesetzt. Text braucht daher Anführungszeichen im SQL: <code>WHERE ort = '{stadt}'</code>.</li>
+    <li>Auch schreibende Abfragen (INSERT, UPDATE, DELETE) rufst du so auf.</li>
+  </ul>
+
+  <h2>5. Für Fortgeschrittene: die API direkt</h2>
+  <p>Die Hilfsfunktionen nutzen diese Schnittstellen. Alle Antworten sind JSON, die Anmeldung läuft über das normale SQLution-Cookie.</p>
+  <ul>
+    <li><code>GET /api/query/list</code> liefert <code>{"queries": [{"name", "category", "label"}]}</code>.</li>
+    <li><code>GET /api/query/info?name=&lt;name&gt;</code> liefert <code>{"inputs": [...], "dropdowns": [...]}</code>. Den Namen mit <code>encodeURIComponent</code> kodieren.</li>
+    <li><code>POST /api/query/run</code> mit Body <code>{"name": "Kunden/Liste", "values": {"stadt": "Berlin"}}</code> liefert <code>{"columns": [...], "rows": [[...]], "error": ""}</code>.</li>
+  </ul>
+  <table class="table table-sm">
+    <thead>
+      <tr><th scope="col">Code</th><th scope="col">Bedeutung</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>200</td><td>Alles ok</td></tr>
+      <tr><td>400</td><td>SQL-Fehler (<code>error</code> ist gefüllt)</td></tr>
+      <tr><td>403</td><td>Nicht freigegeben bzw. keine Berechtigung (als Datenbank-Nutzer auch, wenn es die Abfrage nicht gibt)</td></tr>
+      <tr><td>404</td><td>Die Abfrage gibt es nicht</td></tr>
+    </tbody>
+  </table>
+  <p>
+    <b>CSRF:</b> <code>POST</code> braucht den Header <code>X-CSRFToken</code> mit dem Wert des Cookies <code>csrftoken</code>.
+    <b>Sitzung:</b> Nach 30 Minuten ohne Aktivität leitet der Server auf die Login-Seite um. Prüfe dann <code>response.redirected</code> und leite selbst nach <code>/accounts/login/</code> um.
+    Beides erledigt <code>SQLution</code> für dich.
+  </p>
+
+  <h2>6. Grenzen</h2>
+  <ul>
+    <li>Keine eigene Serverlogik (kein PHP, kein Python).</li>
+    <li>Keine externen Domains oder APIs für die Daten.</li>
+    <li>Externe Bibliotheken per CDN sind technisch möglich. Wir empfehlen aber reines JavaScript, dann verstehst du jede Zeile.</li>
+  </ul>
+
+  <h2>7. Fehlersuche</h2>
+  <table class="table table-sm">
+    <thead>
+      <tr><th scope="col">Problem</th><th scope="col">Was tun?</th></tr>
+    </thead>
+    <tbody>
+      <tr><th scope="row">Nichts passiert</th><td>Browser-Konsole öffnen (F12, Reiter „Konsole“ und „Netzwerk“). Dort stehen JavaScript-Fehler und die Antworten des Servers.</td></tr>
+      <tr><th scope="row">403 beim Öffnen der Website</th><td>Die Website ist für deinen Account nicht freigegeben. Frag deinen Projekt-Admin.</td></tr>
+      <tr><th scope="row">403 bei einer Abfrage</th><td>Die Abfrage ist nicht freigegeben oder der Name ist falsch geschrieben.</td></tr>
+      <tr><th scope="row">404</th><td>Die Abfrage gibt es nicht. Bei direkter API-Nutzung <code>encodeURIComponent</code> nicht vergessen.</td></tr>
+      <tr><th scope="row">400</th><td>SQL-Fehler, der Text steht in der Fehlermeldung. Teste die Abfrage im SQL-Editor.</td></tr>
+      <tr><th scope="row">Plötzlich Login-Seite</th><td>Die Sitzung ist abgelaufen. Melde dich neu an.</td></tr>
+    </tbody>
+  </table>
+</div>
+<script src="{% static 'ace-min-noconflict/ace.js' %}"></script>
+<script src="{% static 'ace-min-noconflict/ext-static_highlight.js' %}"></script>
+<script src="{% static 'js/website_guide.js' %}?v={{ static_version }}"></script>
+{% endblock %}

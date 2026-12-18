@@ -9,6 +9,8 @@ from myapp.utils.directories import *
 from myapp.utils.users import *
 
 from myapp.models import *
+from myapp.utils import frontend_files
+from myapp.views.frontend import website_url
 from myapp.utils.utils import *  # Assuming you have this function in utils.py
 from myapp.utils.sqlite_connector import *  # Import sqlite3 for SQLite database connection
 import json
@@ -34,6 +36,9 @@ def logged_in(request):
     if user == 'admin':
         pass#return redirect('admin')  # Redirect to the admin page
     #restore_zip_to_directory(get_user_directory(user))
+    sites = frontend_files.user_websites(request.user) if get_user_suffix(user) else []
+    if len(sites) == 1:
+        return redirect(website_url(sites[0]))  # a db-user with a single website goes straight to it
     return redirect('home')  # Redirect to the home page after login
 
 @csrf_protect

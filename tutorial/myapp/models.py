@@ -12,6 +12,7 @@ class AuditLog(models.Model):
         ('LOGOUT', 'Logout'),
         ('FORCED_LOGOUT', 'Forced Logout'),
         ('SESSION_TIMEOUT', 'Session Timeout'),
+        ('FORBIDDEN_QUERY', 'Gesperrte Abfrage'),
     ]
     
     user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)

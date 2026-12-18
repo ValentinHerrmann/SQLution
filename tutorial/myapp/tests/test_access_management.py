@@ -344,6 +344,14 @@ def test_save_access_matrix(student):
         assert json.load(f) == {'Preise': qa.ALL, 'Bestellungen': ['kasse']}
 
 
+def test_save_access_matrix_keeps_releases_of_user_named_web(student):
+    directory = project_dir(student)
+    write_query(directory, 'Preise')
+    create_db_users(student, ['web'])
+    client_for(student).post('/db_users/access/', {'access': ['web:Preise']})
+    assert qa.load_access(directory) == {'Preise': ['web']}
+
+
 def test_split_category():
     assert qa.split_category('Kunden/Liste') == ('Kunden', 'Liste')
     assert qa.split_category('Kunden/Liste - alt') == ('Kunden', 'Liste - alt')

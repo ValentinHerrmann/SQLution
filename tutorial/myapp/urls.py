@@ -1,5 +1,5 @@
 from django.urls import include, path, re_path
-from myapp.views import api,files,simple,user,views,admin,user_functions,user_management,db_users
+from myapp.views import api,files,simple,user,views,admin,user_functions,user_management,db_users,frontend,help
 from myapp import views_user
 from django.views.generic import RedirectView
 from django.templatetags.static import static
@@ -54,6 +54,7 @@ urlpatterns = [
     path('db_users/bulk/', db_users.bulk_action, name='db_users_bulk'),
     path('db_users/access/', db_users.save_access, name='db_users_access'),
 
+    path('hilfe/website/', help.website_guide, name='website_guide'),
     path('sql_ide/', views.sql_ide, name='sql_ide'),
     path('user_databases.sqlite', files.read_file),
     path('user_databases/<str:username>.sqlite', files.read_file),
@@ -65,6 +66,17 @@ urlpatterns = [
     path('api/sql/folder', api.api_sql_folder, name='api_sql_folder'),
     path('api/sql/run', api.api_run_sql, name='api_run_sql'),
     path('api/sql/placeholders', api.api_sql_placeholders, name='api_sql_placeholders'),
+    path('api/query/list', api.api_query_list, name='api_query_list'),
+    path('api/query/info', api.api_query_info, name='api_query_info'),
+    path('api/query/run', api.api_query_run, name='api_query_run'),
+    path('api/website/list', api.api_frontend_list, name='api_frontend_list'),
+    path('api/website/site', api.api_frontend_site, name='api_frontend_site'),
+    path('api/website/<path:filename>', api.api_frontend, name='api_frontend'),
+    path('website/', frontend.websites, name='websites'),
+    path('website/~sqlution.js', frontend.website_helper_js, name='website_helper_js'),
+    path('website/<str:site>', frontend.website_redirect, name='website_redirect'),
+    path('website/<str:site>/', frontend.frontend_file, name='frontend'),
+    path('website/<str:site>/<path:filename>', frontend.frontend_file, name='frontend_file'),
     path('api/upload_db/', api.api_upload_db, name='api_upload_db'),
     path('api/editor_diagram.json', api.api_editor_diagram_json, name='api_editor_diagram_json'),
     path('api/db_diagram.json', api.api_db_diagram_json, name='api_db_diagram_json'),

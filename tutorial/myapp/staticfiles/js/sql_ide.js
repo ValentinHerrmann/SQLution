@@ -35,6 +35,21 @@ function initAce() {
     }
 }
 
+const ACE_MODES = { html: 'html', css: 'css', js: 'javascript', json: 'json' };
+
+/**
+ * Sets the Ace mode for the open file and hides the SQL-only controls (run, results, templates) for frontend files
+ * @param {string} filename - Name of the open file ('' if none)
+ * @param {boolean} isFrontend - True for a file of the project website
+ */
+function applyEditorMode(filename, isFrontend) {
+    const extension = filename.split('.').pop().toLowerCase();
+    const mode = isFrontend ? (ACE_MODES[extension] ?? 'text') : 'sql';
+    globalThis.sqlAceEditor?.session.setMode(`ace/mode/${mode}`);
+    document.getElementById('sql-ide')?.classList.toggle('frontend-mode', isFrontend);
+}
+globalThis.applyEditorMode = applyEditorMode;
+
 function updateEditorColors() {
     const editor = globalThis.sqlAceEditor;
     if (!editor) return;
@@ -219,7 +234,7 @@ async function askPlaceholderValues(sql) {
 // Run SQL from editor and render results into #sql-results
 async function runSqlFromEditor() {
     const editor = globalThis.sqlAceEditor;
-    if (!editor) return;
+    if (!editor || document.getElementById('sql-ide')?.classList.contains('frontend-mode')) return;
     const sql = await resolveSubqueries(editor.getValue());
     if (sql === null) return;
 

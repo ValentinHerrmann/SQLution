@@ -7,15 +7,58 @@ let versionOnLoad = "";
 let loadRequestId = 0; // a response for an older click must not overwrite what a newer click loaded
 let loadedFiles = []; // filenames of the last loaded file list (needed to count the files of a folder)
 let loadedFolders = []; // folder names of the last loaded file list (offered when moving a file)
+let loadedWebsites = []; // websites of the project: [{name, files}], listed in their own section
+let loadedFrontend = []; // all website files as "<website>/<path>" (the API path)
+let frontendAvailable = false; // true once the website list was loaded (the section is hidden otherwise)
+let openFileIsFrontend = false; // kind of the open file, fixed when it is opened (a failing list reload must not change it)
+const FRONTEND_EXTENSIONS = ['html', 'css', 'js', 'json', 'txt'];
+const FRONTEND_TITLE = 'Frontend (Website)';
+const FOLDER_TEXTS = {
+    url: '/api/sql/folder',
+    error: "Fehler beim Bearbeiten des Ordners.",
+    exists: (name) => `Einen Ordner "${name}" gibt es schon.`,
+    invalid: "Ungültiger Ordnername."
+};
+const WEBSITE_TEXTS = {
+    url: '/api/website/site',
+    error: "Fehler beim Bearbeiten der Website.",
+    exists: (name) => `Eine Website "${name}" gibt es schon.`,
+    invalid: "Ungültiger Name der Website."
+};
 
 /**
- * Builds the API url of a SQL file. A name like "Ordner/Name" keeps its '/'
- * @param {string} f - Filename (with or without .sql)
+ * @param {string} f - Filename
+ * @returns {boolean} True if the file belongs to the project website of a website and not to the SQL files
+ */
+function fileList_isFrontend(f) {
+    if (f === filenameOnLoad) return openFileIsFrontend;
+    return loadedFrontend.includes(f);
+}
+
+/**
+ * Builds the API url of a file. A name like "Ordner/Name" keeps its '/'
+ * @param {string} f - SQL filename (with or without .sql) or website file as "<website>/<path>"
  * @returns {string} API url
  */
 function fileList_url(f) {
-    const base = f.replace(/\.sql$/i, '');
-    return `/api/sql/${base.split('/').map(encodeURIComponent).join('/')}.sql`;
+    if (fileList_isFrontend(f)) return `/api/website/${fileList_encodePath(f)}`;
+    return `/api/sql/${fileList_encodePath(f.replace(/\.sql$/i, ''))}.sql`;
+}
+
+/**
+ * @param {string} path - Path with '/' as separator
+ * @returns {string} Path with every segment URL-encoded
+ */
+function fileList_encodePath(path) {
+    return path.split('/').map(encodeURIComponent).join('/');
+}
+
+/**
+ * @param {string} f - Filename
+ * @returns {string} Name of the kind of file for messages
+ */
+function fileList_kindName(f) {
+    return fileList_isFrontend(f) ? 'Datei' : 'SQL Datei';
 }
 
 /**
@@ -33,9 +76,11 @@ function fileList_headers() {
  * @param {string} name - Filename ('' if no file is open)
  */
 function fileList_setFilename(name) {
+    openFileIsFrontend = loadedFrontend.includes(name);
     filenameOnLoad = name;
     const label = document.getElementById('current-file-name');
     if (label) label.textContent = name;
+    globalThis.applyEditorMode?.(name, openFileIsFrontend);
 }
 
 /**
@@ -114,8 +159,9 @@ function createBtnFilelistInline(title, color, f, icon, onclick) {
  */
 async function on_delBtn_click(e, f) {
     e.stopPropagation();
+    const copyHint = fileList_isFrontend(f) ? '' : ` Eine Kopie bleibt als "${f}_deleted" erhalten (im ZIP-Export enthalten).`;
     const ok = await globalThis.showConfirmDialog(
-        `Datei "${f}" wirklich löschen? Eine Kopie bleibt als "${f}_deleted" erhalten (im ZIP-Export enthalten).`,
+        `Datei "${f}" wirklich löschen?${copyHint}`,
         "fas fa-trash",
         "var(--accent-danger)"
     );
@@ -232,7 +278,7 @@ async function deleteFile(f) {
             if (filenameOnLoad === f) fileList_clearEditor();
             await loadFileList();
         } else {
-            showAlertDialog("Fehler beim Löschen der SQL Datei.", "fas fa-exclamation-triangle", "var(--accent-danger)");
+            await showAlertDialog(`Fehler beim Löschen der ${fileList_kindName(f)}.`, "fas fa-exclamation-triangle", "var(--accent-danger)");
         }
     }
     catch (err) {
@@ -246,9 +292,10 @@ async function deleteFile(f) {
  * @param {string} f - Filename or folder name
  * @param {string} label - Text shown in the row
  * @param {boolean} isFolder - Folder rows are only selected, they load nothing into the editor
+ * @param {string} icon - Font Awesome icon class of a folder row
  * @returns {HTMLLIElement} List item element
  */
-function fileList_createListElement(f, label = f, isFolder = false) {
+function fileList_createListElement(f, label = f, isFolder = false, icon = 'fas fa-folder') {
     const li = document.createElement('li');
     li.className = 'file-item';
     li.title = label;
@@ -256,7 +303,7 @@ function fileList_createListElement(f, label = f, isFolder = false) {
     nameSpan.textContent = label;
     nameSpan.className = 'file-item-name';
     if (isFolder) {
-        nameSpan.innerHTML = '<i class="fas fa-folder" aria-hidden="true"></i> ';
+        nameSpan.innerHTML = `<i class="${icon}" aria-hidden="true"></i> `;
         const bold = document.createElement('b');
         bold.textContent = label;
         nameSpan.appendChild(bold);
@@ -277,12 +324,12 @@ function fileList_createBtns(f) {
     const btn_li = document.createElement('div');
     btn_li.className = 'file-item-buttons';
 
-    const delBtn = createDelBtn(f);
-    const rnBtn = createRnBtn(f);
-    const mvBtn = createMvBtn(f);
-    btn_li.appendChild(rnBtn);
-    btn_li.appendChild(mvBtn);
-    btn_li.appendChild(delBtn);
+    // frontend files can only be deleted (no rename, no folders for moving)
+    if (!fileList_isFrontend(f)) {
+        btn_li.appendChild(createRnBtn(f));
+        btn_li.appendChild(createMvBtn(f));
+    }
+    btn_li.appendChild(createDelBtn(f));
     return btn_li;
 }
 
@@ -310,23 +357,24 @@ function fileList_select(liElement) {
 }
 
 /**
- * Sends a request for a folder and tells the user if it failed
+ * Sends a request for a folder or a website and tells the user if it failed
  * @param {string} method - PUT (create), POST (rename) or DELETE
  * @param {Object} body - Request body, e.g. {name} or {old, new}
- * @param {string} name - Folder name for the error message
+ * @param {string} name - Name for the error message
+ * @param {Object} texts - FOLDER_TEXTS or WEBSITE_TEXTS
  * @returns {Promise<boolean>} True if the request was successful
  */
-async function fileList_folderRequest(method, body, name) {
-    let message = "Fehler beim Bearbeiten des Ordners.";
+async function fileList_folderRequest(method, body, name, texts = FOLDER_TEXTS) {
+    let message = texts.error;
     try {
-        const resp = await fetch('/api/sql/folder', {
+        const resp = await fetch(texts.url, {
             method: method,
             headers: fileList_headers(),
             body: JSON.stringify(body)
         });
         if (resp.ok) return true;
-        if (resp.status === 409) message = `Einen Ordner "${name}" gibt es schon.`;
-        if (resp.status === 400) message = "Ungültiger Ordnername.";
+        if (resp.status === 409) message = texts.exists(name);
+        if (resp.status === 400) message = texts.invalid;
     } catch (err) {
         console.error('Folder error', err);
     }
@@ -394,6 +442,77 @@ function fileList_createFolderBtns(folder) {
 }
 
 /**
+ * Handles the "new file in website" button click event
+ * @param {Event} e - Click event
+ * @param {string} site - Website name
+ */
+async function on_addInWebsiteBtn_click(e, site) {
+    e.stopPropagation();
+    await addWebsiteFileDialog(site);
+}
+
+/**
+ * Handles the website rename button click event
+ * @param {Event} e - Click event
+ * @param {string} site - Website name
+ */
+async function on_rnWebsiteBtn_click(e, site) {
+    e.stopPropagation();
+    const newName = await globalThis.showInputDialog(`Neuer Name für die Website "${site}"`, site);
+    if (!newName || newName === site) return;
+    if (!await fileList_folderRequest('POST', { old: site, new: newName }, newName, WEBSITE_TEXTS)) return;
+    if (filenameOnLoad.startsWith(site + '/')) {
+        const renamed = newName + filenameOnLoad.slice(site.length);
+        loadedFrontend = loadedFrontend.map((f) => f === filenameOnLoad ? renamed : f);
+        fileList_setFilename(renamed);
+    }
+    await loadFileList();
+}
+
+/**
+ * Handles the website delete button click event
+ * @param {Event} e - Click event
+ * @param {string} site - Website name
+ */
+async function on_delWebsiteBtn_click(e, site) {
+    e.stopPropagation();
+    const count = loadedFrontend.filter((f) => f.startsWith(site + '/')).length;
+    const ok = await globalThis.showConfirmDialog(
+        `Website "${site}" und alle ${count} Dateien darin wirklich löschen? Eine Kopie bleibt als "${site}_deleted" erhalten (im ZIP-Export enthalten).`,
+        "fas fa-trash",
+        "var(--accent-danger)"
+    );
+    if (!ok || !await fileList_folderRequest('DELETE', { name: site }, site, WEBSITE_TEXTS)) return;
+    if (filenameOnLoad.startsWith(site + '/')) fileList_clearEditor();
+    await loadFileList();
+}
+
+/**
+ * Handles the "open website" button click event
+ * @param {Event} e - Click event
+ * @param {string} site - Website name
+ */
+function on_openWebsiteBtn_click(e, site) {
+    e.stopPropagation();
+    globalThis.open(`/website/${encodeURIComponent(site)}/`, '_blank', 'noopener');
+}
+
+/**
+ * Creates button container with open, new file, rename and delete buttons for a website
+ * @param {string} site - Website name
+ * @returns {HTMLDivElement} Button container
+ */
+function fileList_createWebsiteBtns(site) {
+    const btn_li = document.createElement('div');
+    btn_li.className = 'file-item-buttons';
+    btn_li.appendChild(createBtnFilelistInline('Website öffnen', 'var(--text-warning)', site, 'fas fa-globe', on_openWebsiteBtn_click));
+    btn_li.appendChild(createBtnFilelistInline('Neue Datei in dieser Website', 'var(--text-warning)', site, 'fas fa-plus', on_addInWebsiteBtn_click));
+    btn_li.appendChild(createBtnFilelistInline('Website umbenennen', 'var(--text-warning)', site, 'fas fa-edit', on_rnWebsiteBtn_click));
+    btn_li.appendChild(createBtnFilelistInline('Website löschen', 'var(--text-danger)', site, 'fas fa-trash', on_delWebsiteBtn_click));
+    return btn_li;
+}
+
+/**
  * Prepares the file list container and shows loading state
  * @returns {HTMLUListElement} File list container element
  */
@@ -406,8 +525,23 @@ function fileList_prepareOuterScope() {
 }
 
 /**
+ * Fetches the websites of the project. Without access (or without the API) the section stays hidden.
+ * @returns {Promise<Object[]|null>} Websites [{name, files}], null if they are not available
+ */
+async function fileList_loadFrontend() {
+    try {
+        const resp = await fetch('/api/website/list');
+        if (!resp.ok) return null;
+        return (await resp.json()).websites || [];
+    } catch (err) {
+        console.warn('Website list not available', err);
+        return null;
+    }
+}
+
+/**
  * Fetches file list data from the server
- * @returns {Promise<{files: string[], folders: string[]}>} Filenames (Playground first) and folder names
+ * @returns {Promise<{files: string[], folders: string[], frontend: Object[]|null}>} Filenames (Playground first), folder names and websites
  */
 async function fileList_loadData() {
     const resp = await fetch('/api/sql/list');
@@ -417,7 +551,7 @@ async function fileList_loadData() {
     const data = await resp.json();
     let files = data.files || [];
     files.unshift('Playground');
-    return { files: files, folders: data.folders || [] };
+    return { files: files, folders: data.folders || [], frontend: await fileList_loadFrontend() };
 }
 
 /**
@@ -453,6 +587,40 @@ function fileList_appendFolder(ul, folder) {
 }
 
 /**
+ * Adds a website row and the rows of its files to the list
+ * @param {HTMLUListElement} ul - File list container
+ * @param {{name: string, files: string[]}} site - Website
+ */
+function fileList_appendWebsite(ul, site) {
+    const li = fileList_createListElement(site.name, site.name, true, 'fas fa-globe');
+    li.classList.add('file-item-nested');
+    li.appendChild(fileList_createWebsiteBtns(site.name));
+    ul.appendChild(li);
+    for (const path of site.files) {
+        const row = fileList_createListElement(`${site.name}/${path}`, path);
+        row.classList.add('file-item-nested-2');
+        row.appendChild(fileList_createBtns(`${site.name}/${path}`));
+        ul.appendChild(row);
+    }
+}
+
+/**
+ * Adds the section "Frontend (Website)" with its websites to the list
+ * @param {HTMLUListElement} ul - File list container
+ */
+function fileList_appendFrontend(ul) {
+    const li = fileList_createListElement(FRONTEND_TITLE, FRONTEND_TITLE, true, 'fas fa-globe');
+    const btns = document.createElement('div');
+    btns.className = 'file-item-buttons';
+    btns.appendChild(createBtnFilelistInline('Neue Website', 'var(--text-warning)', FRONTEND_TITLE, 'fas fa-plus', on_addFrontendBtn_click));
+    li.appendChild(btns);
+    ul.appendChild(li);
+    for (const site of loadedWebsites) {
+        fileList_appendWebsite(ul, site);
+    }
+}
+
+/**
  * Loads and displays the file list in the explorer
  */
 async function loadFileList() {
@@ -464,6 +632,12 @@ async function loadFileList() {
         const data = await fileList_loadData();
         loadedFiles = data.files;
         loadedFolders = data.folders;
+        if (data.frontend !== null) {
+            loadedWebsites = data.frontend; // a failing reload keeps the last list
+            loadedFrontend = loadedWebsites.flatMap((site) => site.files.map((path) => `${site.name}/${path}`));
+            frontendAvailable = true;
+        }
+        document.getElementById('open-website-btn')?.toggleAttribute('hidden', !frontendAvailable);
 
         ul.innerHTML = '';
         let firstLi = null;
@@ -474,6 +648,7 @@ async function loadFileList() {
         for (const folder of loadedFolders) {
             fileList_appendFolder(ul, folder);
         }
+        if (frontendAvailable) fileList_appendFrontend(ul);
 
         if (firstLi) {
             await loadFileIntoEditor(loadedFiles[0], firstLi);
@@ -485,9 +660,9 @@ async function loadFileList() {
 }
 
 /**
- * Saves a SQL file to the server
+ * Saves a SQL file or a frontend file to the server
  * @param {string} filename - Name of the file to save
- * @param {string} content - SQL content to save
+ * @param {string} content - Content to save
  * @param {boolean} force - Overwrite even if the file was changed by someone else
  * @returns {Promise<boolean>} True if save was successful
  */
@@ -495,7 +670,7 @@ async function saveFile(filename, content, force = false) {
     try {
         console.log("Saving file: " + filename);
         const isLoadedFile = filename === filenameOnLoad;
-        const payload = { sql: content };
+        const payload = fileList_isFrontend(filename) ? { content: content } : { sql: content };
         if (isLoadedFile) payload.version = versionOnLoad;
         if (force) payload.force = true;
 
@@ -522,13 +697,13 @@ async function saveFile(filename, content, force = false) {
             if (overwrite) return await saveFile(filename, content, true);
             return false;
         } else {
-            console.error("Fehler beim Speichern der SQL Datei.", resp.status, resp.statusText);
-            showAlertDialog("Fehler beim Speichern der SQL Datei.", "fas fa-exclamation-triangle", "var(--accent-danger)");
+            console.error("Fehler beim Speichern der Datei.", resp.status, resp.statusText);
+            await showAlertDialog(`Fehler beim Speichern der ${fileList_kindName(filename)}.`, "fas fa-exclamation-triangle", "var(--accent-danger)");
             return false;
         }
     } catch (err) {
         console.error('Error saving file:', err);
-        showAlertDialog("Fehler beim Speichern der SQL Datei.", "fas fa-exclamation-triangle", "var(--accent-danger)");
+        await showAlertDialog(`Fehler beim Speichern der ${fileList_kindName(filename)}.`, "fas fa-exclamation-triangle", "var(--accent-danger)");
         return false;
     }
 }
@@ -626,22 +801,20 @@ async function loadFileIntoEditor(filename, liElement) {
 }
 
 /**
- * Shows dialog to create a new SQL file
- * @param {string} sql - Initial SQL content for the new file
- * @param {string} folder - Folder for the new file ('' = no folder)
+ * Creates a new file on the server and reloads the file list
+ * @param {string} filename - Name of the new file
+ * @param {Object} payload - Request body, e.g. {sql} or {content}
+ * @param {string} kindName - Kind of file for the error messages
+ * @param {string} url - API url of the new file
  * @returns {Promise<boolean>} True if file was created successfully
  */
-async function addSQLFileDialog(sql = '', folder = '') {
-    let filename = await globalThis.showInputDialog(folder ? `Name der neuen SQL-Datei im Ordner "${folder}"` : 'Name der neuen SQL-Datei', '', 'fas fa-plus');
-    if (!filename) return false;
-    if (!filename.toLowerCase().endsWith('.sql')) filename += '.sql';
-    if (folder) filename = `${folder}/${filename}`;
+async function fileList_createFile(filename, payload, kindName, url = fileList_url(filename)) {
     let ret = false
     try {
-        const resp = await fetch(fileList_url(filename), {
+        const resp = await fetch(url, {
             method: "PUT",
             headers: fileList_headers(),
-            body: JSON.stringify({ sql: sql })
+            body: JSON.stringify(payload)
         });
 
         if (resp.ok) {
@@ -652,15 +825,69 @@ async function addSQLFileDialog(sql = '', folder = '') {
         } else if (resp.status === 400) {
             await showAlertDialog("Ungültiger Name.", "fas fa-exclamation-triangle");
         } else {
-            console.error("Fehler beim Erstellen der SQL Datei.", resp.status, resp.statusText);
-            showAlertDialog("Fehler beim Erstellen der SQL Datei.", "fas fa-exclamation-triangle");
+            console.error("Fehler beim Erstellen der Datei.", resp.status, resp.statusText);
+            await showAlertDialog(`Fehler beim Erstellen der ${kindName}.`, "fas fa-exclamation-triangle");
         }
     } catch (err) {
         console.error('Error creating file:', err);
-        showAlertDialog("Fehler beim Erstellen der SQL Datei.", "fas fa-exclamation-triangle");
+        await showAlertDialog(`Fehler beim Erstellen der ${kindName}.`, "fas fa-exclamation-triangle");
     }
     await loadFileList();
     return ret;
+}
+
+/**
+ * Shows dialog to create a new SQL file
+ * @param {string} sql - Initial SQL content for the new file
+ * @param {string} folder - Folder for the new file ('' = no folder)
+ * @returns {Promise<boolean>} True if file was created successfully
+ */
+async function addSQLFileDialog(sql = '', folder = '') {
+    let filename = await globalThis.showInputDialog(folder ? `Name der neuen SQL-Datei im Ordner "${folder}"` : 'Name der neuen SQL-Datei', '', 'fas fa-plus');
+    if (!filename) return false;
+    if (!filename.toLowerCase().endsWith('.sql')) filename += '.sql';
+    if (folder) filename = `${folder}/${filename}`;
+    return await fileList_createFile(filename, { sql: sql }, 'SQL Datei');
+}
+
+/**
+ * Shows dialog to create a new, empty file in a website. Without an extension ".html" is added.
+ * @param {string} site - Website name
+ * @returns {Promise<boolean>} True if file was created successfully
+ */
+async function addWebsiteFileDialog(site) {
+    let filename = await globalThis.showInputDialog(`Name der neuen Datei in "${site}" (z.B. index.html, css/style.css)`, '', 'fas fa-plus');
+    if (!filename) return false;
+    const extension = /\.([^./]+)$/.exec(filename)?.[1].toLowerCase();
+    if (!extension) {
+        filename += '.html';
+    } else if (!FRONTEND_EXTENSIONS.includes(extension)) {
+        await showAlertDialog(`Ungültige Dateiendung. Erlaubt sind: ${FRONTEND_EXTENSIONS.map((e) => '.' + e).join(', ')}`, "fas fa-exclamation-triangle");
+        return false;
+    }
+    const path = `${site}/${filename}`;
+    return await fileList_createFile(path, { content: '' }, 'Datei', `/api/website/${fileList_encodePath(path)}`);
+}
+
+/**
+ * Shows dialog to create a new website (the server creates a starter index.html)
+ * @returns {Promise<boolean>} True if the website was created successfully
+ */
+async function addWebsiteDialog() {
+    const name = await globalThis.showInputDialog('Name der neuen Website', '', 'fas fa-globe');
+    if (!name) return false;
+    const ret = await fileList_folderRequest('PUT', { name: name }, name, WEBSITE_TEXTS);
+    await loadFileList();
+    return ret;
+}
+
+/**
+ * Handles the "new website" button click event
+ * @param {Event} e - Click event
+ */
+async function on_addFrontendBtn_click(e) {
+    e.stopPropagation();
+    await addWebsiteDialog();
 }
 
 /**
@@ -684,6 +911,7 @@ globalThis.getContentOnLoad = () => contentOnLoad;
 globalThis.getFilenameOnLoad = () => filenameOnLoad;
 globalThis.saveCurrentFile = saveCurrentFile;
 globalThis.addSQLFileDialog = addSQLFileDialog;
+globalThis.addWebsiteDialog = addWebsiteDialog;
 globalThis.addFolderDialog = addFolderDialog;
 
 // Export for module usage

@@ -35,6 +35,7 @@
             <button type="button" id="subtab-dropdown" class="sql-tab sql-subtab" role="tab" aria-selected="false" aria-controls="topic-dropdown">Dropdown Menü</button>
             <button type="button" id="subtab-categories" class="sql-tab sql-subtab" role="tab" aria-selected="false" aria-controls="topic-categories">Kategorien</button>
             <button type="button" id="subtab-include" class="sql-tab sql-subtab" role="tab" aria-selected="false" aria-controls="topic-include">Andere Abfrage einbinden</button>
+            <button type="button" id="subtab-website" class="sql-tab sql-subtab" role="tab" aria-selected="false" aria-controls="topic-website">Eigene Website</button>
         </div>
         <div class="sql-topics">
         <section id="topic-save" class="sql-topic" role="tabpanel" aria-labelledby="subtab-save">
@@ -160,6 +161,22 @@
                             Variablen und Dropdowns aus der eingebundenen Abfrage funktionieren ebenfalls.
                             Ein abschließendes <i>;</i> und Kommentare der eingebundenen Abfrage werden automatisch entfernt.
                             Liegt die Abfrage in einem Ordner, schreibst du <i>&lt;&lt;Ordner/Name&gt;&gt;</i>. Benennst oder verschiebst du eine Abfrage, werden die <i>&lt;&lt;…&gt;&gt;</i> darauf automatisch angepasst.
+            </div>
+        </section>
+        <section id="topic-website" class="sql-topic" role="tabpanel" aria-labelledby="subtab-website" hidden>
+            <div class="sql-topic-text">
+                <h4 class="sql-topic-title">Eigene Website bauen <span class="badge badge-warning">Nur für Experten</span></h4>
+                Du kannst eine eigene Website bauen, die die Ergebnisse deiner gespeicherten Abfragen anzeigt.
+                Dafür brauchst du Kenntnisse in HTML, CSS und JavaScript.
+            </div>
+            <ol class="sql-steps">
+                <li class="sql-step"><b>1.</b> Klicke bei <i>„Frontend (Website)“</i> im Dateiexplorer auf <i>„+“</i>. SQLution legt eine Website mit Beispiel an (HTML, CSS, JavaScript, Logo).</li>
+                <li class="sql-step"><b>2.</b> Lege eine Abfrage <i>„Abfrage“</i> an und gib sie unter <i>„Nutzer & Freigaben“</i> frei. Die Website selbst gibst du ebenfalls frei.</li>
+                <li class="sql-step"><b>3.</b> Öffne die Website mit dem Globus-Symbol.</li>
+                <li class="sql-step"><b>4.</b> Passe sie an: <i>index.html</i>, <i>css/style.css</i> und <i>js/app.js</i>. Anmeldung und Sicherheit übernimmt SQLution.</li>
+            </ol>
+            <div class="sql-topic-text">
+                <a href="{% url 'website_guide' %}" target="_blank" rel="noopener" class="btn btn-primary btn-sm"><i class="fas fa-book" aria-hidden="true"></i> Ausführliche Anleitung</a>
             </div>
         </section>
         </div>

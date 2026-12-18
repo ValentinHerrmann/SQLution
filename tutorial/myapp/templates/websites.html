@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}
+SQLution - Websites
+{% endblock %}
+{% block content %}
+<div class="mt-3 pl-5">
+  <h2>Websites</h2>
+</div>
+
+<div class="margin-bottom-lg">
+  {% for site in sites %}
+    <a href="{{ site.url }}" class="btn btn-primary margin-sm" style="margin-left: 0;">{{ site.name }}</a>
+  {% empty %}
+    <p>Für dich ist noch keine Website freigegeben.</p>
+  {% endfor %}
+</div>
+{% if is_db_admin %}
+<p><a href="{% url 'website_guide' %}" target="_blank" rel="noopener">Anleitung: Eigene Website bauen</a></p>
+{% endif %}
+{% endblock %}

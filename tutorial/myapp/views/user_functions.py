@@ -12,9 +12,10 @@ from myapp.utils.directories import *
 from myapp.utils.api_utils import *
 from myapp.utils.pdf_export import build_result_pdf, pdf_filename
 from myapp.utils import query_access
-from myapp.utils.placeholders import find_inputs, load_dropdowns, strip_dropdown_sql, substitute_placeholders
+from myapp.utils import saved_queries
 from html import escape
 import re
+import sqlite3
 import os
 
 
@@ -31,10 +32,7 @@ def viewer_suffix(request) -> str:
 def user_functions(request):
     dir = get_user_directory(request.user.username)
     suffix = viewer_suffix(request)
-    if suffix == '':
-        sql_files = query_access.list_converted_queries(dir)  # db-admin: everything
-    else:
-        sql_files = query_access.visible_queries(dir, suffix)  # db-user: what the db-admin released
+    sql_files = saved_queries.list_for_viewer(dir, suffix)  # db-admin: everything, db-user: what was released
 
     context = {'data': {}}
     for file in sql_files:
@@ -53,6 +51,7 @@ def user_functions_execute(request):
     try:
         # Get the list of tables in the database
         sqlfile = request.GET.get("file")
+        inp_vals = {}
 
         # If no SQL file was specified, return a clear error instead of causing an UnboundLocalError.
         if not sqlfile:
@@ -60,49 +59,33 @@ def user_functions_execute(request):
         if sqlfile is not None and sqlfile != '':
             dir = get_user_directory(request.user.username)
             suffix = viewer_suffix(request)
-            if suffix != '' and not query_access.can_see(query_access.load_access(dir), sqlfile, suffix):
+            try:
+                query_access.check_name(sqlfile)
+            except ValueError:
+                return HttpResponse("Ungültiger Abfragename.", status=400)
+            if not saved_queries.may_see(dir, suffix, sqlfile):
                 logout(request)
                 messages.error(request, 'Du hast versucht auf eine SQL-Abfrage zuzugreifen, auf die du nicht zugreifen darfst. Du wurdest aus Sicherheitsgründen abgemeldet.')
                 return redirect('login')
             
-            with open(fullpath(dir,f"{sqlfile}.sql"), "r") as f:
-                sql = f.read()
+            sql = saved_queries.read_query(dir, sqlfile)
 
             try:
-
-                sql = resolve_subqueries(sql, request.user.username)  # Resolve subqueries before extracting inputs and dropdowns
-            except (RecursionError, FileNotFoundError) as e:
-                print(f"{type(e).__name__} in resolve_subqueries: {e}")
-                return render_user_fun_exec(request, escape(sql).replace("\n", "<br>"), [], sqlfile, [], subquery_error_message(e), [], [])
-
-            inputs = find_inputs(sql)
-
-            dropdowns = load_dropdowns(sql, request.user.username)
-
-            sql = strip_dropdown_sql(sql)
+                sql, inputs, dropdowns = saved_queries.prepare_query(sql, request.user.username)
+            except (*saved_queries.SUBQUERY_ERRORS, sqlite3.Error) as e:  # broken <<subquery>> or dropdown SQL
+                print(f"{type(e).__name__} while preparing the query: {e}")
+                message = str(e) if isinstance(e, sqlite3.Error) else subquery_error_message(e)
+                return render_user_fun_exec(request, escape(sql).replace("\n", "<br>"), [], sqlfile, [], message, [], [])
 
             if request.method == 'POST' or len(inputs)+len(dropdowns) == 0:
-                try:
-                    # inpVals: raw submitted values for repopulating the form; they are also the values for the SQL
-                    inpVals = {}
-                    for inp in inputs:
-                        inpVals[inp] = request.POST.get(f'input_{inp}', '')
-                    for drop in dropdowns:
-                        n = drop['name']
-                        inpVals[n] = request.POST.get(f'dropdown_{n}', '')
-
-                    sql = substitute_placeholders(sql, inpVals)
-
-                    cursor = runSql(sql, request.user.username)
-
-                    if cursor.description:
-                        columns = [col[0] for col in cursor.description]
-                        result = cursor.fetchall()
-                except Exception as e:
-                    error = str(e)
+                # inp_vals: raw submitted values for repopulating the form; they are also the values for the SQL
+                inp_vals = {inp: request.POST.get(f'input_{inp}', '') for inp in inputs}
+                for drop in dropdowns:
+                    inp_vals[drop['name']] = request.POST.get(f'dropdown_{drop["name"]}', '')
+                sql, columns, result, error = saved_queries.run_prepared(sql, inp_vals, request.user.username)
             sql = escape(sql).replace("\n", "<br>")
         export = request.POST.get('export') or request.GET.get('export')
-        return render_user_fun_exec(request, sql, inputs, sqlfile, result, error, columns, dropdowns, inpVals if 'inpVals' in locals() else {}, export)
+        return render_user_fun_exec(request, sql, inputs, sqlfile, result, error, columns, dropdowns, inp_vals, export)
     except Exception as e:
         error = str(e)
         response = HttpResponse(error, content_type='text/plain')
