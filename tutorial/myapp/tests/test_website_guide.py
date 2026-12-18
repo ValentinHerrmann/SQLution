@@ -20,7 +20,11 @@ GUIDE_URL = '/hilfe/website/'
 def test_guide_for_logged_in_user(student):
     response = client_for(student).get(GUIDE_URL)
     assert response.status_code == 200
-    assert 'SQLution.runQuery' in response.content.decode()
+    page = response.content.decode()
+    assert 'SQLution.runQuery' in page
+    for lang in ('javascript', 'html', 'css'):
+        assert f'data-lang="{lang}"' in page
+    assert 'ext-static_highlight.js' in page
 
 
 def test_guide_requires_login():

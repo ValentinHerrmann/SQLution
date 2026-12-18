@@ -1,3 +1,5 @@
+import os
+
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
@@ -5,6 +7,7 @@ from django.views.decorators.http import require_http_methods
 from myapp.utils import frontend_files
 
 STARTER_FILES = ('index.html', 'css/style.css', 'js/app.js')
+LANGUAGES = {'.html': 'html', '.css': 'css', '.js': 'javascript'}  # for the syntax highlighting
 
 
 def read_starter_file(path: str) -> str:
@@ -20,5 +23,6 @@ def read_starter_file(path: str) -> str:
 @login_required
 def website_guide(request):
     """Guide for building an own website (HTML/CSS/JS) on top of the saved queries."""
-    files = [{'name': path, 'content': read_starter_file(path)} for path in STARTER_FILES]
+    files = [{'name': path, 'content': read_starter_file(path),
+              'lang': LANGUAGES[os.path.splitext(path)[1]]} for path in STARTER_FILES]
     return render(request, 'website_guide.html', {'starter_files': files})

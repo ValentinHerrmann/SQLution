@@ -10,10 +10,12 @@
   --rundung: 12px;
 }
 
+/* Allgemein: Innenabstände zählen zur Breite (macht das Rechnen leichter) */
 * {
   box-sizing: border-box;
 }
 
+/* Seitenhintergrund, Schrift und Textfarbe */
 body {
   margin: 0;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -37,6 +39,7 @@ header h1 {
   font-size: 1.5rem;
 }
 
+/* Inhaltsbereich: höchstens 900px breit und zentriert */
 main {
   max-width: 900px;
   margin: 2rem auto;
@@ -55,6 +58,7 @@ main {
   margin-top: 0;
 }
 
+/* Der Knopf: blau, abgerundet, wird beim Darüberfahren dunkler */
 button {
   padding: 0.6rem 1.2rem;
   border: none;
@@ -70,6 +74,7 @@ button:hover {
   background: var(--farbe-akzent-dunkel);
 }
 
+/* Hinweistext unter dem Knopf (grau) */
 .hinweis {
   min-height: 1.5em;
   color: #6b7280;
@@ -97,6 +102,7 @@ tbody tr:nth-child(even) {
   background: var(--farbe-zebra);
 }
 
+/* Fußzeile */
 footer {
   text-align: center;
   padding: 1.5rem;

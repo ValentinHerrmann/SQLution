@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}
 SQLution - Eigene Website bauen
 {% endblock %}
@@ -15,10 +16,15 @@ SQLution - Eigene Website bauen
     overflow-x: auto;
   }
   .guide pre code { color: inherit; }
+  /* Ace (static_highlight) replaces the code with .ace_static_highlight */
+  .guide pre:has(.ace_static_highlight) { background-color: #141414; padding: 0.5rem; }
+  .guide .ace_static_highlight { font-size: 0.85rem; line-height: 1.45; background: transparent; }
+  .guide .ace_static_highlight .ace_line { white-space: pre-wrap; }
   @media print {
     nav, footer, .navbar, .btn, .no-print { display: none !important; }
     html, body, .main-content { display: block !important; height: auto !important; overflow: visible !important; }
     .guide { max-width: none; }
+    .guide pre, .guide .ace_static_highlight { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .guide pre { white-space: pre-wrap; break-inside: avoid; overflow: visible; }
     .guide h1, .guide h2, .guide h3 { break-after: avoid; }
     .guide table, .guide tr { break-inside: avoid; }
@@ -68,12 +74,12 @@ SQLution - Eigene Website bauen
   </p>
   {% for file in starter_files %}
   <h3 class="h5 mt-4"><code>{{ file.name }}</code></h3>
-  <pre><code>{{ file.content }}</code></pre>
+  <pre><code data-lang="{{ file.lang }}">{{ file.content }}</code></pre>
   {% endfor %}
 
   <h2>4. Die Hilfsfunktionen</h2>
   <p>Die Website führt nur gespeicherte Abfragen aus, kein freies SQL. Dafür gibt es das globale Objekt <code>SQLution</code>. Bei Fehlern wirft jede Funktion einen <code>Error</code> mit einer Meldung.</p>
-  <pre><code>// Alle Abfragen, die du ausführen darfst
+  <pre><code data-lang="javascript">// Alle Abfragen, die du ausführen darfst
 const abfragen = await SQLution.listQueries()
 // [{ name: 'Kunden/Liste', category: 'Kunden', label: 'Liste' }]
 
@@ -135,4 +141,7 @@ const { columns, rows } = await SQLution.runQuery('Kunden/Liste', { stadt: 'Berl
     </tbody>
   </table>
 </div>
+<script src="{% static 'ace-min-noconflict/ace.js' %}"></script>
+<script src="{% static 'ace-min-noconflict/ext-static_highlight.js' %}"></script>
+<script src="{% static 'js/website_guide.js' %}?v={{ static_version }}"></script>
 {% endblock %}

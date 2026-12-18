@@ -4,28 +4,39 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Meine Website</title>
-  <!-- css/style.css: Hier änderst du das Aussehen (Farben, Schrift, Abstände). -->
+  <!-- css/style.css: Dort änderst du das Aussehen (Farben, Schrift, Abstände). -->
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <!-- index.html: Hier steht der Aufbau der Seite (Überschriften, Texte, Tabelle). -->
+
+  <!-- Kopfbereich: Logo (img/logo.svg) und Titel der Seite -->
   <header>
     <img src="img/logo.svg" alt="Logo" width="48" height="48">
     <h1>Meine Website</h1>
   </header>
 
   <main>
+    <!-- Karte: weißer Kasten in der Mitte der Seite -->
     <section class="card">
       <h2>Willkommen!</h2>
-      <p>Diese Seite zeigt Daten aus deiner Datenbank. Klicke auf den Knopf, um die Abfrage auszuführen.</p>
+      <p>Diese Seite zeigt Daten aus deiner Datenbank.
+        Klicke auf den Knopf, um die Abfrage auszuführen.</p>
+      <!-- Knopf: js/app.js sucht ihn über die id "laden" und wartet auf einen Klick. -->
       <button id="laden">Daten laden</button>
+      <!-- Hinweis: app.js schreibt hier „Lade …“ oder Fehler hinein (id "hinweis"). -->
       <p id="hinweis" class="hinweis"></p>
+      <!-- Tabelle: bleibt leer, app.js füllt sie mit den Daten (id "tabelle"). -->
       <table id="tabelle"></table>
     </section>
   </main>
 
+  <!-- Fußzeile -->
   <footer>Erstellt mit SQLution</footer>
 
+  <!-- Reihenfolge wichtig: Zuerst der Helfer von SQLution, danach dein eigenes Skript,
+       weil app.js das Objekt "SQLution" benutzt. Die ids oben (laden, hinweis, tabelle)
+       müssen genau so in app.js stehen. -->
   <!-- Kümmert sich um Anmeldung und Sicherheit – bitte nicht ändern. -->
   <script src="/website/~sqlution.js"></script>
   <!-- js/app.js: Hier steht, was passiert, wenn man klickt. -->
