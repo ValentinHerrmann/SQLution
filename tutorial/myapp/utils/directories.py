@@ -165,6 +165,8 @@ def sqllock_release(dir) -> None:
 def fullpath(dir:str,file:str) -> str:
     base = os.path.normpath(dir)
     normalizedPath = os.path.normpath(os.path.join(dir, file))
-    if normalizedPath != base and not normalizedPath.startswith(base + os.sep):
+    if normalizedPath == base:
+        return base
+    if not normalizedPath.startswith(base + os.sep):
         raise Exception("Invalid file path. Access denied.")
     return normalizedPath

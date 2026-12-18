@@ -4,6 +4,7 @@ from urllib.parse import quote
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
 from myapp.utils import frontend_files
@@ -45,7 +46,11 @@ def website_helper_js(request) -> HttpResponse:
 @login_required
 def website_redirect(request, site: str) -> HttpResponse:
     """'/website/<name>' -> '/website/<name>/' (relative links in the pages need the slash)."""
-    return redirect(website_url(site))
+    try:
+        frontend_files.check_website_name(site)
+    except ValueError:
+        return HttpResponse(NOT_FOUND, status=404)
+    return redirect(reverse('frontend', kwargs={'site': site}))
 
 
 def _denied(user, directory: str, site: str):

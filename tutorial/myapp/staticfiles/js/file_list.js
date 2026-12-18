@@ -278,7 +278,7 @@ async function deleteFile(f) {
             if (filenameOnLoad === f) fileList_clearEditor();
             await loadFileList();
         } else {
-            showAlertDialog(`Fehler beim Löschen der ${fileList_kindName(f)}.`, "fas fa-exclamation-triangle", "var(--accent-danger)");
+            await showAlertDialog(`Fehler beim Löschen der ${fileList_kindName(f)}.`, "fas fa-exclamation-triangle", "var(--accent-danger)");
         }
     }
     catch (err) {
@@ -698,12 +698,12 @@ async function saveFile(filename, content, force = false) {
             return false;
         } else {
             console.error("Fehler beim Speichern der Datei.", resp.status, resp.statusText);
-            showAlertDialog(`Fehler beim Speichern der ${fileList_kindName(filename)}.`, "fas fa-exclamation-triangle", "var(--accent-danger)");
+            await showAlertDialog(`Fehler beim Speichern der ${fileList_kindName(filename)}.`, "fas fa-exclamation-triangle", "var(--accent-danger)");
             return false;
         }
     } catch (err) {
         console.error('Error saving file:', err);
-        showAlertDialog(`Fehler beim Speichern der ${fileList_kindName(filename)}.`, "fas fa-exclamation-triangle", "var(--accent-danger)");
+        await showAlertDialog(`Fehler beim Speichern der ${fileList_kindName(filename)}.`, "fas fa-exclamation-triangle", "var(--accent-danger)");
         return false;
     }
 }
@@ -826,11 +826,11 @@ async function fileList_createFile(filename, payload, kindName, url = fileList_u
             await showAlertDialog("Ungültiger Name.", "fas fa-exclamation-triangle");
         } else {
             console.error("Fehler beim Erstellen der Datei.", resp.status, resp.statusText);
-            showAlertDialog(`Fehler beim Erstellen der ${kindName}.`, "fas fa-exclamation-triangle");
+            await showAlertDialog(`Fehler beim Erstellen der ${kindName}.`, "fas fa-exclamation-triangle");
         }
     } catch (err) {
         console.error('Error creating file:', err);
-        showAlertDialog(`Fehler beim Erstellen der ${kindName}.`, "fas fa-exclamation-triangle");
+        await showAlertDialog(`Fehler beim Erstellen der ${kindName}.`, "fas fa-exclamation-triangle");
     }
     await loadFileList();
     return ret;

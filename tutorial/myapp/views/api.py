@@ -17,6 +17,8 @@ NO_DIAGRAM_SAVED = "Kein Diagramm gespeichert."
 MSG_INVALID_PATH = "Invalid file path"
 MSG_NO_QUERY = "Query not found"
 MSG_FILE_NOT_FOUND = "File not found"
+MSG_SAVED = "File saved successfully"
+MSG_BAD_DROPDOWN = "Das SQL eines Dropdowns ist fehlerhaft. Teste es im SQL-Editor."
 MSG_FORBIDDEN = "Forbidden"
 REASON_MAX_LENGTH = 200  # AuditLog.forced_reason
 MSG_BAD_BODY = "Invalid request body"
@@ -77,7 +79,7 @@ def api_sql(request, filename:str) -> HttpResponse:
                     and body['version'] != current_version and not body.get('force')):
                 return HttpResponse("File was changed meanwhile", status=409)
             api_utils.save_sql_file(user_dir, filename, sql)
-            response = HttpResponse("File saved successfully", status=200)
+            response = HttpResponse(MSG_SAVED, status=200)
             response['X-File-Version'] = api_utils.sql_file_version(user_dir, filename)
             return response
 
@@ -228,7 +230,7 @@ def api_upload_db(request) -> HttpResponse:
     try:
         if request.method == "POST":
             api_utils.save_database_file(user_dir, request.body)
-            return HttpResponse("File saved successfully", status=201)
+            return HttpResponse(MSG_SAVED, status=201)
     except ValueError:
         return HttpResponse("Not a SQLite database", status=400)
     except Exception as e:
@@ -344,7 +346,7 @@ def _frontend_save(request, user_dir: str, path: str) -> HttpResponse:
             and body['version'] != current_version and not body.get('force')):
         return HttpResponse("File was changed meanwhile", status=409)
     frontend_files.save_text(user_dir, path, content)
-    response = HttpResponse("File saved successfully", status=200)
+    response = HttpResponse(MSG_SAVED, status=200)
     response['X-File-Version'] = frontend_files.file_version(user_dir, path)
     return response
 
@@ -484,7 +486,8 @@ def api_query_info(request) -> HttpResponse:
     except saved_queries.SUBQUERY_ERRORS as e:
         return JsonResponse({'error': api_utils.subquery_error_message(e)}, status=400)
     except sqlite3.Error as e:  # the SQL of a dropdown fails
-        return JsonResponse({'error': str(e)}, status=400)
+        print(f"Error in api_query_info: {e}")
+        return JsonResponse({'error': MSG_BAD_DROPDOWN}, status=400)
 
 
 def _run_values(body) -> dict:

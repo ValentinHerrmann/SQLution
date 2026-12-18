@@ -295,9 +295,16 @@ def test_website_without_slash_redirects(student, sites):
     assert response['Location'] == '/website/frei/'
 
 
+def test_website_redirect_rejects_invalid_names(student, sites):
+    c = client_for(student)
+    for name in ['~x', 'a_deleted']:
+        assert c.get('/website/' + name).status_code == 404, name
+
+
 def test_website_list_shows_only_visible_websites(student, leser, sites):
     content = client_for(leser).get('/website/').content.decode()
-    assert 'href="/website/frei/"' in content and 'href="/website/alle/"' in content
+    assert 'href="/website/frei/"' in content
+    assert 'href="/website/alle/"' in content
     assert '/website/geheim/' not in content
     admin_content = client_for(student).get('/website/').content.decode()
     assert '/website/geheim/' in admin_content
@@ -530,7 +537,8 @@ def nav(client):
 def test_nav_entry_depends_on_visible_websites(student, leser):
     directory = project_dir(student)
     page = client_for(leser).get('/website/').content.decode()
-    assert '>Website</a>' not in page and '>Websites</a>' not in page
+    assert '>Website</a>' not in page
+    assert '>Websites</a>' not in page
     ff.create_website(directory, 'eins')
     ff.create_website(directory, 'zwei')
     release(directory, 'eins', ['leser'])
@@ -662,7 +670,7 @@ def test_broken_dropdown_sql_is_no_server_error(student, leser):
     c = client_for(student)
     info = c.get('/api/query/info?name=Kaputt')
     assert info.status_code == 400
-    assert 'missing' in json.loads(info.content)['error']
+    assert json.loads(info.content)['error'] == myapp.views.api.MSG_BAD_DROPDOWN
     assert json.loads(run(c, 'Kaputt', {'x': '2'}).content) == {'columns': ['name'], 'rows': [['Ben']], 'error': ''}
     page = c.get('/user_functions/execute/?file=Kaputt')
     assert page.status_code == 200

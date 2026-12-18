@@ -51,6 +51,7 @@ def user_functions_execute(request):
     try:
         # Get the list of tables in the database
         sqlfile = request.GET.get("file")
+        inp_vals = {}
 
         # If no SQL file was specified, return a clear error instead of causing an UnboundLocalError.
         if not sqlfile:
@@ -77,14 +78,14 @@ def user_functions_execute(request):
                 return render_user_fun_exec(request, escape(sql).replace("\n", "<br>"), [], sqlfile, [], message, [], [])
 
             if request.method == 'POST' or len(inputs)+len(dropdowns) == 0:
-                # inpVals: raw submitted values for repopulating the form; they are also the values for the SQL
-                inpVals = {inp: request.POST.get(f'input_{inp}', '') for inp in inputs}
+                # inp_vals: raw submitted values for repopulating the form; they are also the values for the SQL
+                inp_vals = {inp: request.POST.get(f'input_{inp}', '') for inp in inputs}
                 for drop in dropdowns:
-                    inpVals[drop['name']] = request.POST.get(f'dropdown_{drop["name"]}', '')
-                sql, columns, result, error = saved_queries.run_prepared(sql, inpVals, request.user.username)
+                    inp_vals[drop['name']] = request.POST.get(f'dropdown_{drop["name"]}', '')
+                sql, columns, result, error = saved_queries.run_prepared(sql, inp_vals, request.user.username)
             sql = escape(sql).replace("\n", "<br>")
         export = request.POST.get('export') or request.GET.get('export')
-        return render_user_fun_exec(request, sql, inputs, sqlfile, result, error, columns, dropdowns, inpVals if 'inpVals' in locals() else {}, export)
+        return render_user_fun_exec(request, sql, inputs, sqlfile, result, error, columns, dropdowns, inp_vals, export)
     except Exception as e:
         error = str(e)
         response = HttpResponse(error, content_type='text/plain')

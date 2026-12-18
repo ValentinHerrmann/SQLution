@@ -465,6 +465,11 @@ def _merge_import(temp, directory):
             shutil.copy2(source, target)
     access.update(zip_access)
     save_access(directory, access)
+    _merge_website_access(temp, directory)
+
+
+def _merge_website_access(temp, directory):
+    """Merge the website access file of the extracted zip into the one of the project."""
     website_access = read_access(directory, WEBSITE_ACCESS_FILE) or {}
     website_access.update(read_access(temp, WEBSITE_ACCESS_FILE) or {})
     if website_access:

@@ -2,7 +2,7 @@
 // Wird unter /website/~sqlution.js ausgeliefert und von Schüler:innen nicht verändert.
 const SQLution = (function () {
   function getCookie(name) {
-    const match = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+    const match = new RegExp('(?:^|; )' + name + '=([^;]*)').exec(document.cookie);
     return match ? decodeURIComponent(match[1]) : '';
   }
 
