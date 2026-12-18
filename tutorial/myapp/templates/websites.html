@@ -14,4 +14,7 @@ SQLution - Websites
     <p>Für dich ist noch keine Website freigegeben.</p>
   {% endfor %}
 </div>
+{% if is_db_admin %}
+<p><a href="{% url 'website_guide' %}" target="_blank" rel="noopener">Anleitung: Eigene Website bauen</a></p>
+{% endif %}
 {% endblock %}

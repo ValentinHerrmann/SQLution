@@ -3,7 +3,7 @@ More information about SQLution can be found at:
 
 The latest(minor) release is hosted at: [sqlution.de](https://sqlution.de/).
 
-For students: [Eigene Website (Frontend) bauen](docs/frontend.md) (German documentation).
+For students: [Eigene Website (Frontend) bauen](https://sqlution.de/hilfe/website/) (German documentation).
 
 
 ### Github Activities

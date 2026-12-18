@@ -1,5 +1,5 @@
 from django.urls import include, path, re_path
-from myapp.views import api,files,simple,user,views,admin,user_functions,user_management,db_users,frontend
+from myapp.views import api,files,simple,user,views,admin,user_functions,user_management,db_users,frontend,help
 from myapp import views_user
 from django.views.generic import RedirectView
 from django.templatetags.static import static
@@ -54,6 +54,7 @@ urlpatterns = [
     path('db_users/bulk/', db_users.bulk_action, name='db_users_bulk'),
     path('db_users/access/', db_users.save_access, name='db_users_access'),
 
+    path('hilfe/website/', help.website_guide, name='website_guide'),
     path('sql_ide/', views.sql_ide, name='sql_ide'),
     path('user_databases.sqlite', files.read_file),
     path('user_databases/<str:username>.sqlite', files.read_file),
@@ -72,6 +73,7 @@ urlpatterns = [
     path('api/website/site', api.api_frontend_site, name='api_frontend_site'),
     path('api/website/<path:filename>', api.api_frontend, name='api_frontend'),
     path('website/', frontend.websites, name='websites'),
+    path('website/~sqlution.js', frontend.website_helper_js, name='website_helper_js'),
     path('website/<str:site>', frontend.website_redirect, name='website_redirect'),
     path('website/<str:site>/', frontend.frontend_file, name='frontend'),
     path('website/<str:site>/<path:filename>', frontend.frontend_file, name='frontend_file'),

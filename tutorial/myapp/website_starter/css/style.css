@@ -1,0 +1,120 @@
+/* Hier kannst du Farben und Rundungen ändern – alles andere passt sich an. */
+:root {
+  --farbe-hintergrund: #f4f6fb;
+  --farbe-karte: #ffffff;
+  --farbe-text: #1f2937;
+  --farbe-akzent: #2563eb;
+  --farbe-akzent-dunkel: #1d4ed8;
+  --farbe-linie: #e5e7eb;
+  --farbe-zebra: #f3f6ff;
+  --rundung: 12px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--farbe-hintergrund);
+  color: var(--farbe-text);
+  line-height: 1.5;
+}
+
+/* Kopfbereich mit Logo und Titel */
+header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+  background: var(--farbe-karte);
+  border-bottom: 1px solid var(--farbe-linie);
+}
+
+header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+main {
+  max-width: 900px;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+
+/* Die weiße Karte mit Schatten */
+.card {
+  background: var(--farbe-karte);
+  border-radius: var(--rundung);
+  padding: 1.5rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+}
+
+.card h2 {
+  margin-top: 0;
+}
+
+button {
+  padding: 0.6rem 1.2rem;
+  border: none;
+  border-radius: var(--rundung);
+  background: var(--farbe-akzent);
+  color: white;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+button:hover {
+  background: var(--farbe-akzent-dunkel);
+}
+
+.hinweis {
+  min-height: 1.5em;
+  color: #6b7280;
+}
+
+/* Tabelle mit hervorgehobener Kopfzeile und Streifen */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  overflow-x: auto;
+}
+
+th, td {
+  padding: 0.6rem 0.8rem;
+  text-align: left;
+  border-bottom: 1px solid var(--farbe-linie);
+}
+
+th {
+  background: var(--farbe-akzent);
+  color: white;
+}
+
+tbody tr:nth-child(even) {
+  background: var(--farbe-zebra);
+}
+
+footer {
+  text-align: center;
+  padding: 1.5rem;
+  color: #6b7280;
+  font-size: 0.9rem;
+}
+
+/* Auf kleinen Bildschirmen: weniger Abstand, Tabelle scrollt */
+@media (max-width: 600px) {
+  main {
+    margin: 1rem auto;
+  }
+
+  .card {
+    padding: 1rem;
+  }
+
+  table {
+    display: block;
+  }
+}

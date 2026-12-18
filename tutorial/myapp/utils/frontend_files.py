@@ -32,38 +32,8 @@ SERVE_TYPES = {
 }
 TMP_EXT = '.tmp'
 INDEX_FILE = 'index.html'
-STARTER_HTML = """<!DOCTYPE html>
-<html lang="de">
-<head>
-  <meta charset="utf-8">
-  <title>Meine Website</title>
-</head>
-<body>
-  <h1>Meine Website</h1>
-  <button id="laden">Abfrage ausführen</button>
-  <pre id="ergebnis"></pre>
-  <script>
-    // Hinweis: Die Abfrage muss separat für die Nutzer freigegeben werden (Nutzer & Freigaben).
-    function getCookie(name) {
-      const match = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
-      return match ? decodeURIComponent(match[1]) : '';
-    }
-    document.getElementById('laden').addEventListener('click', async () => {
-      const response = await fetch('/api/query/run', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken')},
-        body: JSON.stringify({name: 'Abfrage', values: {}}),
-      });
-      if (response.redirected) {
-        location.href = '/accounts/login/?next=' + encodeURIComponent(location.pathname);
-        return;
-      }
-      document.getElementById('ergebnis').textContent = JSON.stringify(await response.json(), null, 2);
-    });
-  </script>
-</body>
-</html>
-"""
+# The files of a new website (index.html, css, js, img), copied by create_website
+STARTER_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'website_starter')
 
 
 def check_website_name(name):
@@ -216,12 +186,13 @@ def user_websites(user) -> list:
 # --------------------------------------------------------------------------------------
 
 def create_website(user_dir: str, name: str, lock_held: bool = False) -> None:
-    """Create the website folder with a starter index.html. Raises FileExistsError if it exists."""
+    """Create the website folder with the starter files. Raises FileExistsError if it exists."""
     check_website_name(name)
     with qa.locked(user_dir, lock_held):
         if os.path.exists(fullpath(frontend_dir(user_dir), name)):
             raise FileExistsError(name)
-        save_text(user_dir, f'{name}/{INDEX_FILE}', STARTER_HTML)
+        os.makedirs(frontend_dir(user_dir), exist_ok=True)
+        shutil.copytree(STARTER_DIR, fullpath(frontend_dir(user_dir), name))
 
 
 def rename_website(user_dir: str, old: str, new: str, lock_held: bool = False) -> None:

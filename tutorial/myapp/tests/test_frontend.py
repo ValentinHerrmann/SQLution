@@ -340,7 +340,7 @@ def test_website_name_validation():
 def test_create_rename_delete_website_with_access(tmp_path):
     user_dir = str(tmp_path) + '/'
     ff.create_website(user_dir, 'a')
-    assert 'getCookie' in ff.read_text(user_dir, 'a/index.html')
+    assert 'SQLution' in ff.read_text(user_dir, 'a/js/app.js')
     with pytest.raises(FileExistsError):
         ff.create_website(user_dir, 'a')
     ff.save_website_access(user_dir, {'a': ['leser'], 'weg': qa.ALL})
@@ -365,6 +365,32 @@ def test_create_rename_delete_website_with_access(tmp_path):
         ff.delete_website(user_dir, 'b')
 
 
+def test_create_website_copies_starter_files(tmp_path):
+    user_dir = str(tmp_path) + '/'
+    ff.create_website(user_dir, 'a')
+    for path in ('index.html', 'css/style.css', 'js/app.js', 'img/logo.svg'):
+        assert os.path.isfile(tmp_path / '~website' / 'a' / path), path
+    assert [site['files'] for site in ff.list_files(user_dir, editable=True)] == [
+        ['css/style.css', 'index.html', 'js/app.js']]  # the logo is served only
+    assert 'img/logo.svg' in ff.list_files(user_dir)[0]['files']
+
+
+def test_website_helper_js(student, leser):
+    for user in (student, leser):
+        response = client_for(user).get('/website/~sqlution.js')
+        assert response.status_code == 200
+        assert response['Content-Type'] == 'text/javascript; charset=utf-8'
+        assert response['X-Content-Type-Options'] == 'nosniff'
+        assert b'SQLution' in response.content
+    from django.test import Client
+    assert Client().get('/website/~sqlution.js').status_code == 302
+
+
+def test_website_cannot_be_named_like_the_helper(student):
+    with pytest.raises(ValueError):
+        ff.create_website(project_dir(student), '~sqlution.js')
+
+
 def test_website_access_helpers(tmp_path):
     user_dir = str(tmp_path) + '/'
     for name in ('a', 'b', 'c'):
@@ -384,7 +410,8 @@ def test_site_api(student, leser):
     assert site_call(c, 'put', name='a/b').status_code == 400
     assert site_call(c, 'put').status_code == 400
     assert c.put('/api/website/site', data='no json', content_type='application/json').status_code == 400
-    assert json.loads(c.get('/api/website/list').content) == {'websites': [{'name': 'neu', 'files': ['index.html']}]}
+    assert json.loads(c.get('/api/website/list').content) == {
+        'websites': [{'name': 'neu', 'files': ['css/style.css', 'index.html', 'js/app.js']}]}
     assert site_call(c, 'post', old='neu', new='alt').status_code == 200
     assert site_call(c, 'post', old='neu', new='x').status_code == 404
     assert site_call(c, 'put', name='b').status_code == 200

@@ -1,3 +1,4 @@
+import os
 from urllib.parse import quote
 
 from django.contrib.auth.decorators import login_required
@@ -11,6 +12,7 @@ from myapp.utils.roles import can_view_website
 
 FORBIDDEN = "Forbidden"
 NOT_FOUND = "Not found"
+HELPER_JS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'staticfiles', 'js', 'sqlution-website.js')
 
 
 def website_url(name: str) -> str:
@@ -25,6 +27,17 @@ def websites(request) -> HttpResponse:
         return HttpResponse(FORBIDDEN, status=403)
     sites = [{'name': name, 'url': website_url(name)} for name in frontend_files.user_websites(request.user)]
     return render(request, 'websites.html', {'sites': sites})
+
+
+@require_http_methods(['GET'])
+@login_required
+def website_helper_js(request) -> HttpResponse:
+    """The helper script of the websites (login, CSRF, query API) at '/website/~sqlution.js'."""
+    with open(HELPER_JS, 'rb') as f:
+        content = f.read()
+    response = HttpResponse(content, content_type=frontend_files.TEXT_TYPES['.js'])
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
 
 
 @require_http_methods(['GET'])
