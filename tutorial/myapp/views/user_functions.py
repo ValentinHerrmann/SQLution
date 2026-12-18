@@ -15,6 +15,7 @@ from myapp.utils import query_access
 from myapp.utils import saved_queries
 from html import escape
 import re
+import sqlite3
 import os
 
 
@@ -70,9 +71,10 @@ def user_functions_execute(request):
 
             try:
                 sql, inputs, dropdowns = saved_queries.prepare_query(sql, request.user.username)
-            except saved_queries.SUBQUERY_ERRORS as e:
-                print(f"{type(e).__name__} in resolve_subqueries: {e}")
-                return render_user_fun_exec(request, escape(sql).replace("\n", "<br>"), [], sqlfile, [], subquery_error_message(e), [], [])
+            except (*saved_queries.SUBQUERY_ERRORS, sqlite3.Error) as e:  # broken <<subquery>> or dropdown SQL
+                print(f"{type(e).__name__} while preparing the query: {e}")
+                message = str(e) if isinstance(e, sqlite3.Error) else subquery_error_message(e)
+                return render_user_fun_exec(request, escape(sql).replace("\n", "<br>"), [], sqlfile, [], message, [], [])
 
             if request.method == 'POST' or len(inputs)+len(dropdowns) == 0:
                 # inpVals: raw submitted values for repopulating the form; they are also the values for the SQL

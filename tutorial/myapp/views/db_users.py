@@ -14,12 +14,11 @@ from myapp.utils.directories import get_user_directory
 from myapp.utils.roles import can_manage_db_users
 
 PAGE = 'db_users'
-WEB_PREFIX = 'web:'  # checkbox values of websites: 'web:<short name or *>:<website>'
+WEBSITE_FIELD = 'website_access'  # websites post their checkboxes in their own field, so no query name can clash
 
 
-def _row(name, label, value, names, prefix=''):
+def _row(name, label, value, names):
     return {
-        'prefix': prefix,
         'name': name,
         'label': label,
         'all': value == qa.ALL,
@@ -41,9 +40,9 @@ def _matrix(directory, names):
 
 
 def _website_matrix(directory, names):
-    """The rows of the group 'Websites'; their checkbox values start with WEB_PREFIX."""
+    """The rows of the group 'Websites'."""
     access = ff.load_website_access(directory)
-    return [_row(site, site, access.get(site), names, WEB_PREFIX) for site in ff.list_websites(directory)]
+    return [_row(site, site, access.get(site), names) for site in ff.list_websites(directory)]
 
 
 @login_required
@@ -65,6 +64,7 @@ def db_users(request):
         'matrix': _matrix(directory, names),
         'website_matrix': _website_matrix(directory, names),
         'all_value': qa.ALL,
+        'website_field': WEBSITE_FIELD,
         'login_prefix': f"{du.base_of(admin)}_",
         'new_passwords': request.session.pop('new_passwords', None),
         'delete_confirmation': am.DELETE_CONFIRMATION,
@@ -166,14 +166,15 @@ def _ticked(values, known, names):
 @require_POST
 @csrf_protect
 def save_access(request):
-    """Save the matrix. Each ticked box posts 'access' = '<short name or *>:<query>' or 'web:<who>:<website>' for websites."""
+    """Save the matrix. Each ticked box posts '<short name or *>:<query>' in 'access' or '<..>:<website>' in WEBSITE_FIELD."""
     directory = get_user_directory(request.user.username)
     names = {du.short_name(u) for u in du.db_users_of(request.user)}
-    values = request.POST.getlist('access')
-    website_values = [v[len(WEB_PREFIX):] for v in values if v.startswith(WEB_PREFIX)]
-    query_values = [v for v in values if not v.startswith(WEB_PREFIX)]
-
-    qa.save_access(directory, _ticked(query_values, set(qa.list_queries(directory)), names))
-    ff.save_website_access(directory, _ticked(website_values, set(ff.list_websites(directory)), names))
+    try:
+        with qa.locked(directory):
+            qa.save_access(directory, _ticked(request.POST.getlist('access'), set(qa.list_queries(directory)), names))
+            ff.save_website_access(directory, _ticked(request.POST.getlist(WEBSITE_FIELD), set(ff.list_websites(directory)), names))
+    except TimeoutError:
+        messages.error(request, 'Gerade beschäftigt, bitte erneut versuchen.')
+        return redirect(PAGE)
     messages.success(request, 'Freigaben gespeichert.')
     return redirect(PAGE)

@@ -193,6 +193,9 @@ def create_website(user_dir: str, name: str, lock_held: bool = False) -> None:
             raise FileExistsError(name)
         os.makedirs(frontend_dir(user_dir), exist_ok=True)
         shutil.copytree(STARTER_DIR, fullpath(frontend_dir(user_dir), name))
+        access = load_website_access(user_dir)
+        if access.pop(name, None) is not None:  # a stale entry must not release the new website
+            save_website_access(user_dir, access)
 
 
 def rename_website(user_dir: str, old: str, new: str, lock_held: bool = False) -> None:

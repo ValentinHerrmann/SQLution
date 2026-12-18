@@ -62,7 +62,7 @@ class TestUserFunctionsExportView:
         con.execute('CREATE TABLE t (id INTEGER, name TEXT)')
         con.execute("INSERT INTO t VALUES (1, 'Anna'), (2, 'Ben')")
 
-        def fake_run_sql(sql, username):
+        def fake_run_sql(sql, username, authorizer=None):
             cur = con.cursor()
             for stmt in sql.split(';'):
                 if stmt.strip():

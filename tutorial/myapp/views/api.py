@@ -483,6 +483,8 @@ def api_query_info(request) -> HttpResponse:
         return JsonResponse({'error': MSG_NO_QUERY}, status=404)
     except saved_queries.SUBQUERY_ERRORS as e:
         return JsonResponse({'error': api_utils.subquery_error_message(e)}, status=400)
+    except sqlite3.Error as e:  # the SQL of a dropdown fails
+        return JsonResponse({'error': str(e)}, status=400)
 
 
 def _run_values(body) -> dict:

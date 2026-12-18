@@ -468,4 +468,5 @@ def _merge_import(temp, directory):
     website_access = read_access(directory, WEBSITE_ACCESS_FILE) or {}
     website_access.update(read_access(temp, WEBSITE_ACCESS_FILE) or {})
     if website_access:
-        write_access(directory, website_access, filename=WEBSITE_ACCESS_FILE)
+        from myapp.utils import frontend_files  # here, because frontend_files imports this module
+        write_access(directory, website_access, set(frontend_files.list_websites(directory)), WEBSITE_ACCESS_FILE)

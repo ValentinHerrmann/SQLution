@@ -12,6 +12,7 @@ from myapp.utils.roles import can_view_website
 
 FORBIDDEN = "Forbidden"
 NOT_FOUND = "Not found"
+REVIEW_CSP = "script-src 'none'; object-src 'none'"
 HELPER_JS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'staticfiles', 'js', 'sqlution-website.js')
 
 
@@ -71,4 +72,7 @@ def frontend_file(request, site: str, filename: str = frontend_files.INDEX_FILE)
         return HttpResponse(NOT_FOUND, status=404)
     response = HttpResponse(content, content_type=frontend_files.content_type(path))
     response['X-Content-Type-Options'] = 'nosniff'
+    if getattr(request.user, 'review_as_db_user', ''):
+        # Reviewing a student's project: their scripts must not run with the reviewer's session (HTML, CSS, images stay)
+        response['Content-Security-Policy'] = REVIEW_CSP
     return response

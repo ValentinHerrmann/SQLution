@@ -2,6 +2,7 @@
 
 Like test_access_management.py, this module reuses the fixtures of test_account_management.py and is named
 so it is collected before test_coverage.py (which replaces several myapp modules in sys.modules with stubs)."""
+import html
 import io
 import json
 import os
@@ -18,6 +19,7 @@ import myapp.views.user_functions  # noqa: F401
 from django.apps import apps
 from myapp.utils import frontend_files as ff
 from myapp.utils import query_access as qa
+from myapp.utils import saved_queries
 
 from test_access_management import create_db_users, project_dir, student, write_query  # noqa: F401
 from test_account_management import (  # noqa: F401  (fixtures are used by name)
@@ -250,6 +252,21 @@ def test_db_admin_and_review_see_all_websites(student, sites):
     assert frontend_view.frontend_file(request, 'geheim').status_code == 200
 
 
+def test_review_serves_websites_without_scripts(student, sites):
+    from django.test import RequestFactory
+    from myapp.views import frontend as frontend_view
+    request = RequestFactory().get('/website/geheim/')
+    request.user = student
+    assert 'Content-Security-Policy' not in frontend_view.frontend_file(request, 'geheim')
+    request.user.review_as_db_user = 'leser'
+    csp = frontend_view.frontend_file(request, 'geheim')['Content-Security-Policy']
+    assert csp == "script-src 'none'; object-src 'none'"
+
+
+def test_db_user_gets_no_review_csp(leser, sites):
+    assert 'Content-Security-Policy' not in client_for(leser).get('/website/frei/')
+
+
 def test_unknown_website_and_file_is_404(student, sites):
     c = client_for(student)
     assert c.get('/website/nix/').status_code == 404
@@ -430,12 +447,34 @@ def test_site_api(student, leser):
 
 def test_matrix_post_saves_both_files(student, leser, sites):
     directory = project_dir(student)
-    response = client_for(student).post('/db_users/access/', {'access': [
-        'leser:Frei', f'{qa.ALL}:Geheim', 'web:leser:geheim', f'web:{qa.ALL}:frei',
-        'web:leser:nix', 'web:fremd:alle', 'web:leser:frei_deleted']})
+    response = client_for(student).post('/db_users/access/', {
+        'access': ['leser:Frei', f'{qa.ALL}:Geheim'],
+        'website_access': ['leser:geheim', f'{qa.ALL}:frei', 'leser:nix', 'fremd:alle', 'leser:frei_deleted']})
     assert response.status_code == 302
     assert qa.load_access(directory) == {'Frei': ['leser'], 'Geheim': qa.ALL}
     assert ff.load_website_access(directory) == {'geheim': ['leser'], 'frei': qa.ALL}
+
+
+def test_matrix_keeps_releases_of_db_user_named_web(student, leser, sites):
+    directory = project_dir(student)
+    create_db_users(student, ['web'])
+    response = client_for(student).post('/db_users/access/', {
+        'access': ['web:Frei', 'leser:Frei'], 'website_access': ['web:geheim']})
+    assert response.status_code == 302
+    assert qa.load_access(directory) == {'Frei': ['leser', 'web']}
+    assert ff.load_website_access(directory) == {'geheim': ['web']}
+
+
+def test_matrix_save_busy_shows_error(student, leser, monkeypatch):
+    def busy(_directory):
+        raise TimeoutError('busy')
+    c = client_for(student)
+    with monkeypatch.context() as patch:
+        patch.setattr(qa, 'sqllock_get', busy)
+        response = c.post('/db_users/access/', {'access': ['leser:Geheim']})
+    assert response.status_code == 302
+    assert 'Gerade beschäftigt' in c.get('/db_users/').content.decode()
+    assert qa.load_access(project_dir(student)) == {'Frei': qa.ALL}
 
 
 def test_matrix_page_shows_websites_without_queries(student, leser):
@@ -443,8 +482,28 @@ def test_matrix_page_shows_websites_without_queries(student, leser):
     os.remove(os.path.join(project_dir(student), 'Frei.sql'))
     os.remove(os.path.join(project_dir(student), 'Geheim.sql'))
     content = client_for(student).get('/db_users/').content.decode()
-    assert 'value="web:leser:seite"' in content and f'value="web:{qa.ALL}:seite"' in content
+    assert 'name="website_access" value="leser:seite"' in content
+    assert f'name="website_access" value="{qa.ALL}:seite"' in content
     assert 'Websites' in content
+
+
+def test_import_drops_website_access_of_missing_websites(student, leser):
+    directory = project_dir(student)
+    ff.create_website(directory, 'da')
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, 'w') as z:
+        z.writestr(qa.WEBSITE_ACCESS_FILE, json.dumps({'da': qa.ALL, 'fehlt': qa.ALL}))
+    qa.import_zip(directory, buffer)
+    assert ff.load_website_access(directory) == {'da': qa.ALL}
+
+
+def test_new_website_does_not_inherit_stale_access(student, leser):
+    directory = project_dir(student)
+    ff.create_website(directory, 'x')
+    qa.write_access(directory, {'neu': qa.ALL, 'x': ['leser']}, filename=qa.WEBSITE_ACCESS_FILE)  # 'neu' is stale
+    ff.create_website(directory, 'neu')
+    assert ff.load_website_access(directory) == {'x': ['leser']}
+    assert ff.visible_websites(directory, 'leser') == ['x']  # not 'neu'
 
 
 def test_zip_roundtrip_merges_website_access(student, leser, sites):
@@ -592,6 +651,56 @@ def test_user_functions_execute_still_works(student, leser):
     assert response.status_code == 200
     assert 'Ben' in response.content.decode()
     assert 'Anna' in client_for(leser).get('/user_functions/execute/?file=Frei').content.decode()
+
+
+BROKEN_DROPDOWN = "SELECT name FROM t WHERE id={x}[SELECT nope FROM missing]"
+
+
+def test_broken_dropdown_sql_is_no_server_error(student, leser):
+    make_db(project_dir(student))
+    write_query(project_dir(student), 'Kaputt', BROKEN_DROPDOWN)
+    c = client_for(student)
+    info = c.get('/api/query/info?name=Kaputt')
+    assert info.status_code == 400
+    assert 'missing' in json.loads(info.content)['error']
+    assert json.loads(run(c, 'Kaputt', {'x': '2'}).content) == {'columns': ['name'], 'rows': [['Ben']], 'error': ''}
+    page = c.get('/user_functions/execute/?file=Kaputt')
+    assert page.status_code == 200
+    assert 'missing' in page.content.decode()
+
+
+def _query_error(c, name, values=None):
+    return json.loads(run(c, name, values).content)['error']
+
+
+def test_placeholder_value_cannot_add_statements(student, leser):
+    make_db(project_dir(student))
+    write_query(project_dir(student), 'Nach_Id', 'SELECT name FROM t WHERE id = {id}')
+    c = client_for(student)
+    assert json.loads(run(c, 'Nach_Id', {'id': '2'}).content)['rows'] == [['Ben']]
+    assert _query_error(c, 'Nach_Id', {'id': '1; DROP TABLE t'}) == saved_queries.MSG_EXTRA_STATEMENTS
+    page = c.post('/user_functions/execute/?file=Nach_Id', {'input_id': '1; DROP TABLE t'})
+    assert saved_queries.MSG_EXTRA_STATEMENTS in html.unescape(page.content.decode())
+    with sqlite3.connect(os.path.join(project_dir(student), 'datenbank.db')) as con:
+        assert con.execute('SELECT COUNT(*) FROM t').fetchone() == (2,)
+
+
+def test_saved_queries_cannot_attach_databases(student, leser, tmp_path):
+    make_db(project_dir(student))
+    other = str(tmp_path / 'other.db')
+    write_query(project_dir(student), 'Anhaengen', f"ATTACH DATABASE '{other}' AS o")
+    write_query(project_dir(student), 'Wert', '{befehl}')
+    c = client_for(student)
+    assert 'not authorized' in _query_error(c, 'Anhaengen')
+    assert 'not authorized' in _query_error(c, 'Wert', {'befehl': f"ATTACH DATABASE '{other}' AS o"})
+    assert not os.path.exists(other)
+
+
+def test_multi_statement_saved_query_still_runs(student, leser):
+    make_db(project_dir(student))
+    write_query(project_dir(student), 'Mehrere', "INSERT INTO t VALUES (3, '{n}'); SELECT name FROM t WHERE id = 3;")
+    result = json.loads(run(client_for(student), 'Mehrere', {'n': "O'Neil"}).content)
+    assert result == {'columns': ['name'], 'rows': [["O'Neil"]], 'error': ''}
 
 
 def test_image_is_not_listed_for_editing_but_can_be_deleted(student):

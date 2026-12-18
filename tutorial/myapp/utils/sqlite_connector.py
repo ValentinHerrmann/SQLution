@@ -82,11 +82,14 @@ def create_db(sql:str, username:str):
         return binary_data
     return None
 
-def runSql(sql:str, username:str):
+def runSql(sql:str, username:str, authorizer=None):
+    """Run all statements. With an `authorizer` (see sqlite3.Connection.set_authorizer) forbidden actions fail."""
     dbname = get_db_name(username)
     if dbname is None:
         raise Exception('No database name provided')
     with sqlite3.connect(dbname, isolation_level=None) as con:
+        if authorizer is not None:
+            con.set_authorizer(authorizer)
         cur = con.cursor()
         for s in split_statements(sql):
             if s.strip() == '':

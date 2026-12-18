@@ -155,7 +155,7 @@ SQLution - Nutzer & Freigaben
                 {% if website_matrix %}
                   <tr class="category"><td colspan="{{ names|length|add:2 }}">Websites</td></tr>
                   {% for site in website_matrix %}
-                    {% include "_access_row.html" with row=site %}
+                    {% include "_access_row.html" with row=site field=website_field %}
                   {% endfor %}
                 {% endif %}
               </tbody>
