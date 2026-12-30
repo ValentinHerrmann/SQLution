@@ -73,6 +73,7 @@ jobs:
             context: .
             file: Dockerfile
             build-args: BUILD_VERSION=${{ github.sha }}
+            pull: true
             push: true
             cache-from: type=gha
             cache-to: type=gha,mode=max
@@ -140,6 +141,11 @@ jobs:
               echo "Launching ${SQLUTION_IMAGE}"
               # Swap containers only now (image already pulled) to keep downtime to a few seconds
               docker container stop sqlution-app-dev || true
+              # The app runs as appuser and needs write access to data created by older (root) containers
+              docker run --rm --user root --entrypoint chown \
+                -v sqlution-db-dev:/data \
+                -v "${DEPLOY_APP_DIR}/user_databases:/app/tutorial/user_databases" \
+                "${SQLUTION_IMAGE}" -R appuser:appuser /data /app/tutorial/user_databases
               docker container rm sqlution-app-dev || true
               docker run -d \
                 --restart unless-stopped \

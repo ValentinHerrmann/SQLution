@@ -177,6 +177,7 @@ user_databases/
 static/
 tutorial/staticfiles/
 last_launched.txt
+backups/
 app-static
 
 tutorial/myapp/staticfiles/_sql-ide/
