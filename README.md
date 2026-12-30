@@ -21,8 +21,8 @@ The repository ships with a Docker/Compose stack (`compose.yaml`) that mirrors t
 2. Review `compose.yaml` and tweak volumes/ports if your server layout differs (e.g. custom `USER_DATABASES_PATH`).
 3. Build the image and give the container user write access to the data (needed once, see *Container user* below):
 	```bash
-	docker compose -f compose.yaml build --pull
-	docker compose -f compose.yaml run --rm --no-deps --user root --entrypoint chown sqlution -R appuser:appuser /data /app/tutorial/user_databases
+	docker build --pull -t sqlution:local .
+	docker compose -f compose.yaml run --rm --no-deps --user root --entrypoint chown sqlution -R 5678:5678 /data /app/tutorial/user_databases
 	```
 4. Launch:
 	```bash
@@ -37,7 +37,7 @@ During image build the Dockerfile runs `collectstatic`, so the runtime container
 
 > **Container user**
 >
-> The app runs as `appuser` (UID 5678), not as root. It can only write to `/data`, `user_databases` and its log files in `/app/tutorial`. The mounted data must therefore belong to UID 5678; otherwise the app cannot write to the databases. The deployment workflows and `launch.sh` set the owner on every run, all other setups need the `chown` command shown here once.
+> The app runs as `appuser` (UID 5678), not as root. It can write to `/data` and `user_databases`, and it can create new files in `/app/tutorial` (the app puts its log files there), but it cannot change, rename or delete the code. The mounted data must therefore belong to UID 5678; otherwise the app cannot write to the databases. The deployment workflows and `launch.sh` set the owner on every run, all other setups need the `chown` command shown here once.
 
 > **Reverse proxy**
 >
@@ -52,15 +52,21 @@ During image build the Dockerfile runs `collectstatic`, so the runtime container
 - Required GitHub **secrets**: `SSH_HOST_IP` (environment secret with the SSH host's IP address, set per `dev`/`production` environment), `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_REGISTRY_USER`, `DEPLOY_REGISTRY_TOKEN`, `DJANGO_SECRET_KEY`.
 - Required GitHub **variables**: `DEPLOY_PORT` (optional, defaults to `22`), `DEPLOY_APP_DIR`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_STATIC_URL` (defaults to `/app-static/`).
 - Runtime configuration: the container exposes port `8000`, mounts the persistent `sqlution-db` volume plus `${DEPLOY_APP_DIR}/user_databases`, and picks up `SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_STATIC_URL`, and `SQLUTION_DB_DIR` from the workflow.
-- Backups: `Deploy Release` saves the database and all user databases to `${DEPLOY_APP_DIR}/backups/sqlution-<timestamp>.tar.gz` (readable by root only, the last 3 are kept) before it starts the new container. `Deploy Dev` makes no backup. To restore one, stop the container and run:
+- Backups: `Deploy Release` saves the database and all user databases to `${DEPLOY_APP_DIR}/backups/sqlution-<timestamp>.tar.gz` (readable by root only) before it starts the new container. `Deploy Dev` makes no backup. The last 3 backups are kept, so they still contain the data of accounts that were deleted in the meantime. Delete old files in `backups/` by hand if that data has to go earlier.
+- Restoring a backup: stop the container and run the command below. It first saves the current state to `backups/before-restore.tar.gz` (delete that file when you no longer need it), then replaces all data with the backup:
 	```bash
-	docker run --rm --user root --entrypoint tar \
+	docker run --rm --user root --entrypoint sh \
 	  -v sqlution-db:/data \
 	  -v /opt/sqlution/user_databases:/app/tutorial/user_databases \
 	  -v /opt/sqlution/backups:/backups \
-	  ghcr.io/<owner>/sqlution:<tag> -xzf /backups/sqlution-<timestamp>.tar.gz -C /
+	  ghcr.io/<owner>/sqlution:<tag> -c 'set -e; umask 077; B=/backups/sqlution-<timestamp>.tar.gz
+	    tar -tzf "$B" > /dev/null
+	    tar -czf /backups/before-restore.tar.gz -C / data app/tutorial/user_databases
+	    find /data /app/tutorial/user_databases -mindepth 1 -delete
+	    tar -xzf "$B" -C /
+	    chown -R 5678:5678 /data /app/tutorial/user_databases'
 	```
-- If the backup or the `chown` fails, the deployment stops and the old container is kept; start it again with `docker start sqlution-app`.
+- If the backup or the `chown` fails, the deployment stops and starts the old container again.
 - Restart policy: deployments run the container with Docker's `--restart unless-stopped` flag so Debian-based hosts automatically bring it back after a reboot.
 - Manual deploys: run the workflow from the Actions tab, select *Run workflow*, and provide `deploy_tag` (`Deploy Release`) or optionally `deploy_ref` (`Deploy Dev`) to deploy a specific tag or branch.
 
@@ -85,7 +91,7 @@ During image build the Dockerfile runs `collectstatic`, so the runtime container
 	docker run --rm --user root --entrypoint chown \
 	  -v sqlution-db:/data \
 	  -v /opt/sqlution/user_databases:/app/tutorial/user_databases \
-	  ghcr.io/<owner>/sqlution:<tag> -R appuser:appuser /data /app/tutorial/user_databases
+	  ghcr.io/<owner>/sqlution:<tag> -R 5678:5678 /data /app/tutorial/user_databases
 	```
 4. Run the container manually (mirrors the workflow defaults and restart policy):
 	```bash
@@ -105,6 +111,11 @@ During image build the Dockerfile runs `collectstatic`, so the runtime container
 - **Python venv**: `python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt` (or run the `venv_simple` VS Code task).
 - **Runserver**: `python tutorial/manage.py runserver 0.0.0.0:8000` serves the app with hot reload; ensure `DJANGO_ALLOWED_HOSTS='*'` while debugging.
 - **Docker Compose**: `docker compose up --build` mirrors production (uses the same Dockerfile, runs migrations, collects static files, serves via gunicorn).
+- **Write access on Linux**: the container runs as UID 5678. If `/data` or the mounted `user_databases` already exist, change their owner once, for example for the debug setup:
+	```bash
+	docker compose -f compose.debug.yaml run --rm --no-deps --user root --entrypoint chown sqlution-dev -R 5678:5678 /data /app/tutorial/user_databases
+	```
+	Afterwards your own user can no longer write to that folder. Set `USER_DATABASES_PATH` to a separate folder if you also use the Python venv.
 - **Static assets**: when testing WhiteNoise locally, set `DJANGO_STATIC_URL=/app-static/` so paths match production.
 - **Database snapshots**: the default SQLite DB lives under `tutorial/db.sqlite3`; delete it between tests or point `SQLUTION_DB_DIR` to a temp folder to start fresh.
 - **Logs**: gunicorn output appears in the container logs (`docker logs -f sqlution-app`); Django runserver logs to stdout in venv mode.

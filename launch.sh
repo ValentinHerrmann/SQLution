@@ -9,8 +9,8 @@ mkdir -p tutorial/user_databases
 
 docker compose -f compose.yaml down
 docker compose -f compose.yaml pull
-# The app runs as appuser and needs write access to data created by older (root) containers
-SQLUTION_IMAGE="${SQLUTION_IMAGE:-sqlution:local}" docker compose -f compose.yaml run --rm --no-deps --user root --entrypoint chown sqlution -R appuser:appuser /data /app/tutorial/user_databases
+# The app runs as appuser (UID 5678) and needs write access to data created by older (root) containers
+SQLUTION_IMAGE="${SQLUTION_IMAGE:-sqlution:local}" docker compose -f compose.yaml run --rm --no-deps --user root --entrypoint chown sqlution -R 5678:5678 /data /app/tutorial/user_databases
 SQLUTION_IMAGE="${SQLUTION_IMAGE:-sqlution:local}" docker compose -f compose.yaml up -d --no-build --remove-orphans
 
 # Ensure upload env vars have sensible defaults for local launches
