@@ -21,14 +21,19 @@ COPY VERSION ./VERSION
 
 RUN python tutorial/manage.py collectstatic --noinput
 
-# Creates a non-root user with an explicit UID and adds permission to access the /app folder
-# For more info, please refer to https://aka.ms/vscode-docker-python-configure-containers
-#RUN adduser -u 5678 --disabled-password --gecos "" appuser && chown -R appuser /app
+# Creates a non-root user with an explicit UID. It only owns the data folders; the code stays root's.
+# /app/tutorial is writable for the log files the app creates there. The sticky bit (1775) keeps
+# the user from renaming or deleting the code.
+RUN useradd -u 5678 -m appuser \
+    && mkdir -p /data /app/tutorial/user_databases \
+    && chown -R appuser:appuser /data /app/tutorial/user_databases \
+    && chgrp appuser /app/tutorial \
+    && chmod 1775 /app/tutorial
 
 COPY docker/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
-#USER appuser
+USER appuser
 
 # Set working directory to the Django project directory
 WORKDIR /app/tutorial

@@ -25,3 +25,7 @@
 **/values.dev.yaml
 LICENSE
 README.md
+**/db.sqlite3*
+**/resource_logs*.csv
+**/audit_logs_*.csv
+**/last_launched.txt
